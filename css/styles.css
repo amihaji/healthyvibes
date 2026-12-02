@@ -1745,12 +1745,9 @@ body { background:var(--hv-canvas); }
   }
 }
 
-/* Backup dan restore: animasi tanpa persentase palsu, detail folder dapat membungkus di HP. */
+/* Backup dan restore: progress statis berdasarkan konfirmasi server. */
 .hv-backup-progress .progress { height: 12px; }
-.hv-backup-running { width: 35%; background-color: #17846d; animation: hv-backup-slide 1.6s ease-in-out infinite alternate; }
-@keyframes hv-backup-slide { from { transform: translateX(0); } to { transform: translateX(185%); } }
-.hv-backup-details { overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) { .hv-backup-running { animation: none; } }
+.hv-backup-progress .progress-bar { animation: none; transition: none; }
 
 /* Backup: daftar pilihan responsif, tanpa mengubah progress bar sebelumnya. */
 .hv-backup-picker { border: 1px solid #dce7df; border-radius: 12px; padding: 12px; }

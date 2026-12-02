@@ -1,5 +1,5 @@
-Healthy Vibes D.2.9 - Pemilih Backup
-Ganti lima file sesuai folder ZIP. Commit/push GitHub, clasp push, deploy Apps Script versi baru.
-Admin: Backup > Pilih Backup > pilih folder > Buat Salinan Pemulihan > konfirmasi.
-Progress Backup dan Restore tetap. Daftar dari BackupLog COMPLETED, manifest dan database diperiksa; file individual diperiksa saat proses pemulihan oleh Drive. Ukuran total tidak dihitung untuk menghindari banyak panggilan Drive. Jumlah berkas berdasarkan manifest termasuk database.
-Uji pada staging terlebih dahulu. Tidak ada perubahan database produksi.
+D.2.9 - Fix Pemilih Backup dan Progress Statis
+Ganti lima file sesuai folder ZIP. Commit/push GitHub.
+Jalankan clasp push dari proyek yang benar. Di Apps Script pilih Deploy > Manage deployments > Edit deployment Web App yang digunakan website > New version > Deploy. Pertahankan URL /exec yang sama. Pastikan Api.gs memuat listBackups dan Recovery.gs memuat listBackups_. Refresh website dan uji Pilih Backup.
+Progress 0% saat menunggu, 100% setelah respons sukses; API sinkron belum melaporkan persentase antara. Informasi folder di bawah progress dihapus; daftar pemilih tetap tersedia. Tombol Pulihkan tetap memerlukan konfirmasi. Tidak ada perubahan database.
+175 pengujian lokal lulus. Deployment dan Drive aktual belum diuji.

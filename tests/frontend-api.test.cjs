@@ -3438,17 +3438,20 @@ test('D.2.9: hanya enam tabel master memakai Aksi sticky dan data satu baris di 
   assert.match(mobile, /\.hv-mobile-sticky-table \.record-action-cell\s*\{[^}]*position: sticky;[^}]*right: 0;/);
 });
 
-test('Progress backup hanya 100% setelah sukses dan menampilkan tautan folder yang valid', () => {
+test('Progress backup statis dan hanya 100% setelah sukses', () => {
   const client = source('js/client.js');
   const context = vm.createContext({ safe: String, dateTimeText: String });
   vm.runInContext(client.slice(client.indexOf('  function backupProgressMarkup('), client.indexOf('  async function clickAction(')), context);
   const element = { hidden: true, innerHTML: '' };
   context.backupProgress(element, 'running');
   assert.equal(element.hidden, false);
-  assert.ok(!element.innerHTML.includes('aria-valuenow'));
+  assert.ok(element.innerHTML.includes('aria-valuenow="0"'));
+  assert.ok(!element.innerHTML.includes('animated'));
   context.backupProgress(element, 'done', { folderUrl: 'https://drive.google.com/drive/folders/abc-123', folderName: 'BACKUP-test' });
   assert.ok(element.innerHTML.includes('100%'));
-  assert.ok(element.innerHTML.includes('ID folder: abc-123'));
+  assert.ok(!element.innerHTML.includes('ID folder:'));
+  assert.ok(!element.innerHTML.includes('drive.google.com'));
+  assert.ok(element.innerHTML.includes('aria-valuenow="100"'));
   context.backupProgress(element, 'error', null, { message: 'Timeout' });
   assert.ok(!element.innerHTML.includes('100%'));
   assert.ok(element.innerHTML.includes('BackupLog'));

@@ -1433,7 +1433,7 @@
         '<button class="btn btn-outline-dark mb-2" type="button" id="choose-backup">' + buttonLabel('backup', 'Pilih Backup') + '</button>' +
         '<input type="hidden" name="folderId" required><div id="backup-selection" class="mb-3" aria-live="polite">Belum ada backup dipilih.</div>' +
         '<div id="backup-picker" class="hv-backup-picker mb-3" hidden></div>' +
-        '<button class="btn btn-outline-dark" type="submit" disabled>' + buttonLabel('restore', 'Buat Salinan Pemulihan') + '</button>' + backupProgressMarkup('restore-progress') +
+        '<button class="btn btn-outline-dark" type="submit" disabled>' + buttonLabel('restore', 'Pulihkan') + '</button>' + backupProgressMarkup('restore-progress') +
         '</form>' : '') + '</section>';
     } else {
       renderMaster(page);
@@ -2055,17 +2055,11 @@
     element.hidden = false;
     const running = status === 'running';
     const done = status === 'done';
-    element.innerHTML = '<p class="mb-2">' + (running ? 'Sedang diproses oleh server...' : done ? 'Selesai (100%)' : 'Keberhasilan belum dapat dipastikan. ' + safe(error.message) + ' Periksa Google Drive dan BackupLog sebelum mengulang.') + '</p>' +
-      (running || done ? '<div class="progress" role="progressbar" aria-label="Proses backup atau pemulihan"' + (done ? ' aria-valuenow="100"' : '') + '><div class="progress-bar ' + (running ? 'progress-bar-striped progress-bar-animated hv-backup-running' : 'bg-success w-100') + '"></div></div>' : '');
-    if (done && result) {
-      const url = String(result.folderUrl || '');
-      const match = /^https:\/\/drive\.google\.com\/drive\/folders\/([\w-]+)$/.exec(url);
-      if (match) {
-        element.innerHTML += '<div class="mt-2 hv-backup-details"><div>Folder: ' + safe(result.folderName || 'Google Drive') + '</div><div>ID folder: ' + safe(match[1]) + '</div>' +
-          (result.completedAt ? '<div>Waktu selesai (WITA): ' + safe(dateTimeText(result.completedAt)) + '</div>' : '') +
-          '<a href="' + safe(url) + '" target="_blank" rel="noopener noreferrer">Buka folder di Google Drive</a></div>';
-      }
-    }
+    // Server hanya mengirim hasil akhir: 0% sebelum konfirmasi, 100% setelah sukses.
+    // Jangan menampilkan persentase perkiraan atau animasi bolak-balik.
+    const percent = done ? 100 : 0;
+    element.innerHTML = '<p class="mb-2">' + (running ? 'Sedang diproses (0%)' : done ? 'Selesai (100%)' : 'Keberhasilan belum dapat dipastikan. ' + safe(error.message) + ' Periksa Google Drive dan BackupLog sebelum mengulang.') + '</p>' +
+      (running || done ? '<div class="progress" role="progressbar" aria-label="Proses backup atau pemulihan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><div class="progress-bar bg-success" style="width:' + percent + '%"></div></div>' : '');
   }
 
   // Pemilih backup internal: pencarian tanggal, halaman, dan pilihan tanpa mengetik ID.
@@ -2106,7 +2100,7 @@
         openBackupPicker(form, action === 'next' ? result.offset + 10 : action === 'prev' ? Math.max(0, result.offset - 10) : 0, action === 'search' ? picker.querySelector('#backup-search').value : query);
       };
     } catch (error) {
-      picker.textContent = 'Daftar backup gagal dimuat: ' + error.message + '. Klik Pilih Backup untuk mencoba lagi.';
+      picker.textContent = /Operasi tidak dikenal/i.test(error.message) ? 'API daftar backup belum tersedia. Perbarui Api.gs dan Recovery.gs, lalu deploy Web App sebagai versi baru. Setelah itu klik Pilih Backup kembali.' : 'Daftar backup gagal dimuat: ' + error.message + '. Klik Pilih Backup untuk mencoba lagi.';
     }
   }
 
