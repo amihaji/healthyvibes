@@ -149,6 +149,7 @@ function dispatch_(request) {
     shipping: ['Admin', 'Operator'],
     report: ['Admin', 'Operator', 'Viewer'],
     backup: ['Admin', 'Operator'],
+    listBackups: ['Admin'],
     restoreStaging: ['Admin']
   };
   if (!roles[action]) {
@@ -160,7 +161,7 @@ function dispatch_(request) {
     saveSettings: 'Pengaturan', uploadStoreAsset: 'Pengaturan',
     verifyPayment: 'Pesanan', fulfillment: 'Pesanan',
     upload: data.kind === 'PRODUK' ? 'Products' : 'Pesanan', download: 'Pesanan',
-    shipping: 'Pesanan', report: 'Laporan', backup: 'Backup', restoreStaging: 'Backup'
+    shipping: 'Pesanan', report: 'Laporan', backup: 'Backup', listBackups: 'Backup', restoreStaging: 'Backup'
   };
   if (pages[action]) { requireMenu_(user, pages[action], !['download', 'report'].includes(action)); }
   const operations = {
@@ -191,6 +192,7 @@ function dispatch_(request) {
     shipping: function () { return saveShipping_(user, data); },
     report: function () { return report_(user, data); },
     backup: function () { return backup_(user); },
+    listBackups: function () { return listBackups_(data); },
     restoreStaging: function () { return restoreStaging_(user, data); }
   };
   return operations[action]();

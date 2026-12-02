@@ -3453,3 +3453,24 @@ test('Progress backup hanya 100% setelah sukses dan menampilkan tautan folder ya
   assert.ok(!element.innerHTML.includes('100%'));
   assert.ok(element.innerHTML.includes('BackupLog'));
 });
+
+test('Daftar backup hanya menawarkan catatan selesai dengan manifest yang cocok', () => {
+  const records = [
+    { folderId: 'good', databaseFileId: 'db', status: 'COMPLETED', createdAt: '2026-12-02T12:00:00Z' },
+    { folderId: 'bad', databaseFileId: 'db', status: 'COMPLETED', createdAt: '2026-12-01T12:00:00Z' },
+    { folderId: 'started', databaseFileId: 'db', status: 'STARTED', createdAt: '2026-12-03T12:00:00Z' }
+  ];
+  const context = vm.createContext({ rows_: () => records, Utilities: { formatDate: () => '02/12/2026' }, DriveApp: {
+    getFolderById: id => ({ getName: () => id, isTrashed: () => false, getFilesByName: () => ({ hasNext: () => true, next: () => ({ getBlob: () => ({ getDataAsString: () => JSON.stringify({version: 1, databaseId: id === 'good' ? 'db' : 'wrong', files: []}) }) }) }) }),
+    getFileById: () => ({ isTrashed: () => false })
+  }});
+  vm.runInContext(source('apps-script/Recovery.gs'), context);
+  const result = context.listBackups_({});
+  assert.equal(result.total, 2);
+  assert.equal(result.items[0].folderId, 'good');
+  assert.equal(result.items[0].available, true);
+  assert.equal(result.items[1].available, false);
+  assert.equal(context.listBackups_({query:'2099'}).total, 0);
+  assert.ok(source('apps-script/Api.gs').includes("listBackups: ['Admin']"));
+  assert.ok(source('js/client.js').includes("data.confirmation = 'RESTORE KE STAGING'"));
+});

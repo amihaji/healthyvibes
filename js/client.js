@@ -1429,9 +1429,11 @@
         '<p>Untuk data besar, runtime Google dapat habis; periksa BackupLog sebelum menyatakan berhasil.</p>' +
         (canManageMaster('Backup') ? '<button class="btn btn-primary" id="backup" type="button">' + buttonLabel('backup', 'Buat Backup') + '</button>' + backupProgressMarkup('backup-progress') : '') +
         (state.user.role === 'Admin' && canManageMaster('Backup') ? '<hr><h3 class="h5">Pulihkan ke Staging</h3><form id="restore-form">' +
-        field('ID folder backup selesai', 'folderId', '') +
-        field('Ketik RESTORE KE STAGING', 'confirmation', '') +
-        '<button class="btn btn-outline-dark" type="submit">' + buttonLabel('restore', 'Buat Salinan Pemulihan') + '</button>' + backupProgressMarkup('restore-progress') +
+         '<p>Pilih backup selesai. Produksi tidak akan ditimpa.</p>' +
+        '<button class="btn btn-outline-dark mb-2" type="button" id="choose-backup">' + buttonLabel('backup', 'Pilih Backup') + '</button>' +
+        '<input type="hidden" name="folderId" required><div id="backup-selection" class="mb-3" aria-live="polite">Belum ada backup dipilih.</div>' +
+        '<div id="backup-picker" class="hv-backup-picker mb-3" hidden></div>' +
+        '<button class="btn btn-outline-dark" type="submit" disabled>' + buttonLabel('restore', 'Buat Salinan Pemulihan') + '</button>' + backupProgressMarkup('restore-progress') +
         '</form>' : '') + '</section>';
     } else {
       renderMaster(page);
@@ -2066,6 +2068,48 @@
     }
   }
 
+  // Pemilih backup internal: pencarian tanggal, halaman, dan pilihan tanpa mengetik ID.
+  async function openBackupPicker(form, offset, query) {
+    const picker = form.querySelector('#backup-picker');
+    picker.hidden = false;
+    picker.innerHTML = '<p role="status">Memuat daftar backup...</p>';
+    try {
+      const result = await rpc('listBackups', { offset: offset, query: query }, true);
+      picker.innerHTML = '<label for="backup-search">Cari tanggal backup (DD/MM/YYYY)</label>' +
+        '<div class="hv-backup-search"><input class="form-control" id="backup-search" value="' + safe(query) + '">' +
+        '<button type="button" class="btn btn-outline-dark" data-picker="search">Cari / Refresh</button></div>' +
+        '<div class="hv-backup-list">' + (result.items.length ? result.items.map(function (item, index) {
+          return '<div class="hv-backup-entry"><strong>' + safe(item.name) + '</strong><div>' + safe(dateTimeText(item.createdAt)) + ' WITA</div>' +
+            '<div>' + (item.available ? 'Backup selesai · ' + item.fileCount + ' berkas data' : 'Backup tidak tersedia atau manifest tidak valid') + '</div>' +
+            (item.available ? '<a target="_blank" rel="noopener noreferrer" href="https://drive.google.com/drive/folders/' + encodeURIComponent(item.folderId) + '">Buka folder</a> <button type="button" class="btn btn-outline-dark btn-sm" data-picker="select" data-index="' + index + '">Pilih</button>' : '') + '</div>';
+        }).join('') : '<p>Tidak ada backup selesai.</p>') + '</div>' +
+        '<div class="hv-backup-search"><button type="button" class="btn btn-outline-dark btn-sm" data-picker="prev"' + (result.offset === 0 ? ' disabled' : '') + '>Sebelumnya</button>' +
+        '<button type="button" class="btn btn-outline-dark btn-sm" data-picker="next"' + (result.offset + 10 >= result.total ? ' disabled' : '') + '>Berikutnya</button>' +
+        '<button type="button" class="btn btn-outline-dark btn-sm" data-picker="close">Tutup</button></div>';
+      picker.onkeydown = function (event) {
+        if (event.key === 'Enter' && event.target.id === 'backup-search') { event.preventDefault(); openBackupPicker(form, 0, event.target.value); }
+      };
+      picker.onclick = function (event) {
+        const button = event.target.closest('[data-picker]');
+        if (!button || button.disabled) return;
+        const action = button.dataset.picker;
+        if (action === 'close') { picker.hidden = true; return; }
+        if (action === 'select') {
+          const item = result.items[Number(button.dataset.index)];
+          if (!item || !item.available) return;
+          form.elements.folderId.value = item.folderId;
+          form.querySelector('#backup-selection').textContent = item.name + ' · ' + dateTimeText(item.createdAt) + ' WITA';
+          form.querySelector('[type="submit"]').disabled = false;
+          picker.hidden = true;
+          return;
+        }
+        openBackupPicker(form, action === 'next' ? result.offset + 10 : action === 'prev' ? Math.max(0, result.offset - 10) : 0, action === 'search' ? picker.querySelector('#backup-search').value : query);
+      };
+    } catch (error) {
+      picker.textContent = 'Daftar backup gagal dimuat: ' + error.message + '. Klik Pilih Backup untuk mencoba lagi.';
+    }
+  }
+
   async function clickAction(button) {
     if (button.id === 'nav-toggle') {
       const open = document.querySelector('.site-header').classList.toggle('menu-open');
@@ -2248,6 +2292,9 @@
       const current = document.getElementById(id);
       const focus = current && current.disabled ? document.getElementById(id === 'next-master' ? 'previous-master' : 'next-master') : current;
       if (focus && !focus.disabled) { focus.focus({ preventScroll: true }); }
+    } else if (id === 'choose-backup') {
+      button.disabled = true;
+      try { await openBackupPicker(button.closest('form'), 0, ''); } finally { button.disabled = false; }
     } else if (id === 'backup') {
       button.disabled = true;
       try {
@@ -2544,6 +2591,13 @@
       state.report = await rpc('report', data);
       renderReport();
     } else if (form.id === 'restore-form') {
+      if (!data.folderId) { throw new Error('Pilih backup terlebih dahulu.'); }
+      form.querySelector('#backup-picker').hidden = true;
+      const choose = form.querySelector('#choose-backup');
+      choose.disabled = true;
+      try {
+      if (!await confirmAction('Pulihkan ' + form.querySelector('#backup-selection').textContent + ' ke Staging? Data produksi tidak ditimpa.', 'Konfirmasi Pemulihan')) return;
+      data.confirmation = 'RESTORE KE STAGING';
       const progress = document.getElementById('restore-progress');
       backupProgress(progress, 'running');
       try {
@@ -2553,6 +2607,7 @@
         backupProgress(progress, 'error', null, error);
         throw error;
       }
+      } finally { choose.disabled = false; }
     }
   }
 

@@ -1,3 +1,32 @@
+// Daftar privat dari BackupLog; hanya backup selesai yang ditawarkan.
+// Metadata Drive dibaca per halaman agar daftar besar tidak membebani runtime.
+function listBackups_(data) {
+  const query = String(data.query || '').trim().toLowerCase().slice(0, 100);
+  const records = rows_('BackupLog').filter(function (row) {
+    if (row.status !== 'COMPLETED' || !row.folderId || !row.databaseFileId) return false;
+    const date = new Date(row.createdAt);
+    const local = isNaN(date.getTime()) ? '' : Utilities.formatDate(date, 'Asia/Makassar', 'dd/MM/yyyy HH:mm');
+    return !query || (String(row.createdAt) + ' ' + local).toLowerCase().includes(query);
+  }).sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+  const offset = Math.max(0, Math.min(records.length, Math.floor(Number(data.offset) || 0)));
+  const items = records.slice(offset, offset + 10).map(function (row) {
+    const item = { folderId: row.folderId, createdAt: row.createdAt, name: 'BACKUP', available: false };
+    try {
+      const folder = DriveApp.getFolderById(row.folderId);
+      item.name = folder.getName();
+      const manifests = folder.getFilesByName('manifest.json');
+      if (!manifests.hasNext() || folder.isTrashed()) return item;
+      const manifest = JSON.parse(manifests.next().getBlob().getDataAsString());
+      if (manifest.version !== 1 || manifest.databaseId !== row.databaseFileId || !Array.isArray(manifest.files)) return item;
+      if (DriveApp.getFileById(manifest.databaseId).isTrashed()) return item;
+      item.fileCount = manifest.files.length + 1;
+      item.available = true;
+    } catch (error) { /* Backup tidak dapat diakses: jangan izinkan pemilihan. */ }
+    return item;
+  });
+  return { items: items, offset: offset, total: records.length };
+}
+
 // Restore selalu ke salinan staging. ID produksi tidak pernah diganti otomatis.
 function restoreStaging_(user, data) {
   const backup = rows_('BackupLog').find(function (row) {

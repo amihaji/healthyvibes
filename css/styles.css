@@ -1751,3 +1751,11 @@ body { background:var(--hv-canvas); }
 @keyframes hv-backup-slide { from { transform: translateX(0); } to { transform: translateX(185%); } }
 .hv-backup-details { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .hv-backup-running { animation: none; } }
+
+/* Backup: daftar pilihan responsif, tanpa mengubah progress bar sebelumnya. */
+.hv-backup-picker { border: 1px solid #dce7df; border-radius: 12px; padding: 12px; }
+.hv-backup-search { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.hv-backup-search input { flex: 1 1 180px; min-width: 0; }
+.hv-backup-list { max-height: 360px; overflow-y: auto; }
+.hv-backup-entry { padding: 10px 0; border-bottom: 1px solid #dce7df; overflow-wrap: anywhere; }
+.hv-backup-entry a { display: inline-block; margin: 8px 8px 8px 0; }
