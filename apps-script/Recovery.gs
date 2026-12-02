@@ -89,6 +89,8 @@ function restoreStaging_(user, data) {
   audit_(user, 'RESTORE_STAGING', backup.id, 'Produksi tidak diubah.');
   return {
     databaseUrl: db.getUrl(),
+    folderName: destination.getName(),
+    completedAt: now_(),
     folderUrl: 'https://drive.google.com/drive/folders/' + destination.getId()
   };
 }

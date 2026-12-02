@@ -2407,7 +2407,8 @@ test('Tindakan pesanan dan backup hanya dikirim setelah modal disetujui', async 
       confirmAction: async () => accepted, rpc: async action => {
         calls.push(action); return { folderUrl: 'https://example.test/backup' };
       },
-      notify: () => {}, dialog: { close: () => {} }, loadAdmin: async () => {}
+      notify: () => {}, dialog: { close: () => {} }, loadAdmin: async () => {},
+      document: { getElementById: () => null }, backupProgress: () => {}
     });
     vm.runInContext(client.slice(client.indexOf('  async function submitAction('),
       client.indexOf('  // Menangani halaman sebelum instalasi')), context);
@@ -3435,4 +3436,20 @@ test('D.2.9: hanya enam tabel master memakai Aksi sticky dan data satu baris di 
   assert.match(mobile, /@media \(max-width: 767px\)/);
   assert.match(mobile, /\.hv-mobile-sticky-table td\s*\{[^}]*white-space: nowrap;/);
   assert.match(mobile, /\.hv-mobile-sticky-table \.record-action-cell\s*\{[^}]*position: sticky;[^}]*right: 0;/);
+});
+
+test('Progress backup hanya 100% setelah sukses dan menampilkan tautan folder yang valid', () => {
+  const client = source('js/client.js');
+  const context = vm.createContext({ safe: String, dateTimeText: String });
+  vm.runInContext(client.slice(client.indexOf('  function backupProgressMarkup('), client.indexOf('  async function clickAction(')), context);
+  const element = { hidden: true, innerHTML: '' };
+  context.backupProgress(element, 'running');
+  assert.equal(element.hidden, false);
+  assert.ok(!element.innerHTML.includes('aria-valuenow'));
+  context.backupProgress(element, 'done', { folderUrl: 'https://drive.google.com/drive/folders/abc-123', folderName: 'BACKUP-test' });
+  assert.ok(element.innerHTML.includes('100%'));
+  assert.ok(element.innerHTML.includes('ID folder: abc-123'));
+  context.backupProgress(element, 'error', null, { message: 'Timeout' });
+  assert.ok(!element.innerHTML.includes('100%'));
+  assert.ok(element.innerHTML.includes('BackupLog'));
 });

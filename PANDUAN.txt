@@ -1,0 +1,1 @@
+Patch D.2.9 Backup dan Restore. Ganti js/client.js, css/styles.css, tests/frontend-api.test.cjs dan apps-script/Files.gs serta Recovery.gs. Commit/push GitHub, clasp push dan deploy versi baru Apps Script. Progress animasi bukan persentase aktual. Periksa BackupLog dan Drive jika hasil belum dikonfirmasi. Tidak ada perubahan skema database.

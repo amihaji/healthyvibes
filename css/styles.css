@@ -1744,3 +1744,10 @@ body { background:var(--hv-canvas); }
     max-width: 100%;
   }
 }
+
+/* Backup dan restore: animasi tanpa persentase palsu, detail folder dapat membungkus di HP. */
+.hv-backup-progress .progress { height: 12px; }
+.hv-backup-running { width: 35%; background-color: #17846d; animation: hv-backup-slide 1.6s ease-in-out infinite alternate; }
+@keyframes hv-backup-slide { from { transform: translateX(0); } to { transform: translateX(185%); } }
+.hv-backup-details { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .hv-backup-running { animation: none; } }

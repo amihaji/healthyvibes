@@ -1427,11 +1427,11 @@
       body.innerHTML = '<section class="panel"><h2>Backup Privat</h2>' +
         '<p>Menyalin database dan berkas ke BACKUP. Tidak menimpa atau menghapus produksi.</p>' +
         '<p>Untuk data besar, runtime Google dapat habis; periksa BackupLog sebelum menyatakan berhasil.</p>' +
-        (canManageMaster('Backup') ? '<button class="btn btn-primary" id="backup" type="button">' + buttonLabel('backup', 'Buat Backup') + '</button>' : '') +
+        (canManageMaster('Backup') ? '<button class="btn btn-primary" id="backup" type="button">' + buttonLabel('backup', 'Buat Backup') + '</button>' + backupProgressMarkup('backup-progress') : '') +
         (state.user.role === 'Admin' && canManageMaster('Backup') ? '<hr><h3 class="h5">Pulihkan ke Staging</h3><form id="restore-form">' +
         field('ID folder backup selesai', 'folderId', '') +
         field('Ketik RESTORE KE STAGING', 'confirmation', '') +
-        '<button class="btn btn-outline-dark" type="submit">' + buttonLabel('restore', 'Buat Salinan Pemulihan') + '</button>' +
+        '<button class="btn btn-outline-dark" type="submit">' + buttonLabel('restore', 'Buat Salinan Pemulihan') + '</button>' + backupProgressMarkup('restore-progress') +
         '</form>' : '') + '</section>';
     } else {
       renderMaster(page);
@@ -2043,6 +2043,29 @@
   });
 
   // Menjalankan tindakan tombol: navigasi, keranjang, pengelola, unduhan, atau ekspor.
+  // Indikator lokal: animasi selama server bekerja, 100% hanya setelah konfirmasi.
+  function backupProgressMarkup(id) {
+    return '<div id="' + id + '" class="hv-backup-progress mt-3" role="status" aria-live="polite" hidden></div>';
+  }
+
+  function backupProgress(element, status, result, error) {
+    if (!element) { return; }
+    element.hidden = false;
+    const running = status === 'running';
+    const done = status === 'done';
+    element.innerHTML = '<p class="mb-2">' + (running ? 'Sedang diproses oleh server...' : done ? 'Selesai (100%)' : 'Keberhasilan belum dapat dipastikan. ' + safe(error.message) + ' Periksa Google Drive dan BackupLog sebelum mengulang.') + '</p>' +
+      (running || done ? '<div class="progress" role="progressbar" aria-label="Proses backup atau pemulihan"' + (done ? ' aria-valuenow="100"' : '') + '><div class="progress-bar ' + (running ? 'progress-bar-striped progress-bar-animated hv-backup-running' : 'bg-success w-100') + '"></div></div>' : '');
+    if (done && result) {
+      const url = String(result.folderUrl || '');
+      const match = /^https:\/\/drive\.google\.com\/drive\/folders\/([\w-]+)$/.exec(url);
+      if (match) {
+        element.innerHTML += '<div class="mt-2 hv-backup-details"><div>Folder: ' + safe(result.folderName || 'Google Drive') + '</div><div>ID folder: ' + safe(match[1]) + '</div>' +
+          (result.completedAt ? '<div>Waktu selesai (WITA): ' + safe(dateTimeText(result.completedAt)) + '</div>' : '') +
+          '<a href="' + safe(url) + '" target="_blank" rel="noopener noreferrer">Buka folder di Google Drive</a></div>';
+      }
+    }
+  }
+
   async function clickAction(button) {
     if (button.id === 'nav-toggle') {
       const open = document.querySelector('.site-header').classList.toggle('menu-open');
@@ -2229,8 +2252,15 @@
       button.disabled = true;
       try {
         if (await confirmAction('Apa yakin membuat backup?', 'Konfirmasi')) {
-          const result = await rpc('backup');
-          notify('Backup selesai: ' + result.folderUrl);
+          const progress = document.getElementById('backup-progress');
+          backupProgress(progress, 'running');
+          try {
+            const result = await rpc('backup', {}, true);
+            backupProgress(progress, 'done', result);
+          } catch (error) {
+            backupProgress(progress, 'error', null, error);
+            throw error;
+          }
         }
       } finally {
         button.disabled = false;
@@ -2514,8 +2544,15 @@
       state.report = await rpc('report', data);
       renderReport();
     } else if (form.id === 'restore-form') {
-      const result = await rpc('restoreStaging', data);
-      notify('Salinan staging dibuat; produksi tidak diubah. ' + result.databaseUrl);
+      const progress = document.getElementById('restore-progress');
+      backupProgress(progress, 'running');
+      try {
+        const result = await rpc('restoreStaging', data, true);
+        backupProgress(progress, 'done', result);
+      } catch (error) {
+        backupProgress(progress, 'error', null, error);
+        throw error;
+      }
     }
   }
 

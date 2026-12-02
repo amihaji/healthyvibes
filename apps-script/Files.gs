@@ -308,5 +308,6 @@ function backup_(user) {
   destination.createFile('manifest.json', JSON.stringify(manifest), 'application/json');
   patch_('BackupLog', log, { databaseFileId: copy.getId(), status: 'COMPLETED' });
   audit_(user, 'BACKUP', log.id, 'Salinan privat; bukan restore otomatis.');
-  return { folderUrl: 'https://drive.google.com/drive/folders/' + destination.getId() };
+  return { folderUrl: 'https://drive.google.com/drive/folders/' + destination.getId(),
+    folderName: destination.getName(), completedAt: now_() };
 }
