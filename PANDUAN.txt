@@ -1,5 +1,4 @@
-D.2.9 - Fix Pemilih Backup dan Progress Statis
-Ganti lima file sesuai folder ZIP. Commit/push GitHub.
-Jalankan clasp push dari proyek yang benar. Di Apps Script pilih Deploy > Manage deployments > Edit deployment Web App yang digunakan website > New version > Deploy. Pertahankan URL /exec yang sama. Pastikan Api.gs memuat listBackups dan Recovery.gs memuat listBackups_. Refresh website dan uji Pilih Backup.
-Progress 0% saat menunggu, 100% setelah respons sukses; API sinkron belum melaporkan persentase antara. Informasi folder di bawah progress dihapus; daftar pemilih tetap tersedia. Tombol Pulihkan tetap memerlukan konfirmasi. Tidak ada perubahan database.
-175 pengujian lokal lulus. Deployment dan Drive aktual belum diuji.
+D.2.9 - Progress aktual dan tabel pemilih backup
+Ganti js/client.js, css/styles.css, apps-script/Api.gs, Files.gs, Recovery.gs dan tests/frontend-api.test.cjs. Commit/push GitHub, clasp push, Deploy > Manage deployments > Edit > New version > Deploy. Refresh browser.
+Progress berdasarkan tahapan dan jumlah file tersalin, bukan estimasi waktu. Polling 1,5 detik; dapat melompati angka. 100% hanya setelah respons sukses. Cache sementara terikat token sesi dan ID operasi. Jika polling gagal, nilai terakhir dipertahankan. Uji Drive aktual diperlukan.
+Centang satu backup; klik Pulihkan dan konfirmasi. Kolom Aksi sticky. Produksi tidak ditimpa.

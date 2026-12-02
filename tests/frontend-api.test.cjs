@@ -3447,6 +3447,9 @@ test('Progress backup statis dan hanya 100% setelah sukses', () => {
   assert.equal(element.hidden, false);
   assert.ok(element.innerHTML.includes('aria-valuenow="0"'));
   assert.ok(!element.innerHTML.includes('animated'));
+  context.backupProgress(element, 'running', { percent: 75 });
+  assert.ok(element.innerHTML.includes('75%'));
+  assert.ok(element.innerHTML.includes('aria-valuenow="75"'));
   context.backupProgress(element, 'done', { folderUrl: 'https://drive.google.com/drive/folders/abc-123', folderName: 'BACKUP-test' });
   assert.ok(element.innerHTML.includes('100%'));
   assert.ok(!element.innerHTML.includes('ID folder:'));

@@ -1,3 +1,20 @@
+// Progres privat, terikat token sesi dan ID operasi acak; cache tidak mengubah database.
+function backupProgressKey_(token, data) {
+  if (!/^[a-f0-9-]{36}$/i.test(String(data.progressId || '')) || !token) return '';
+  return 'hv-progress-' + digest_(String(token) + ':' + data.progressId);
+}
+function backupProgressWriter_(token, data) {
+  const key = backupProgressKey_(token, data);
+  return function (percent) {
+    if (key) { try { CacheService.getScriptCache().put(key, String(percent), 600); } catch (e) {} }
+  };
+}
+function readBackupProgress_(token, data) {
+  const key = backupProgressKey_(token, data);
+  const value = key && CacheService.getScriptCache().get(key);
+  return { percent: value ? Math.min(99, Math.max(0, Number(value) || 0)) : 0 };
+}
+
 // Daftar privat dari BackupLog; hanya backup selesai yang ditawarkan.
 // Metadata Drive dibaca per halaman agar daftar besar tidak membebani runtime.
 function listBackups_(data) {
@@ -28,7 +45,9 @@ function listBackups_(data) {
 }
 
 // Restore selalu ke salinan staging. ID produksi tidak pernah diganti otomatis.
-function restoreStaging_(user, data) {
+function restoreStaging_(user, data, progress) {
+  progress = progress || function () {};
+  progress(5);
   const backup = rows_('BackupLog').find(function (row) {
     return row.folderId === data.folderId && row.status === 'COMPLETED';
   });
@@ -44,11 +63,14 @@ function restoreStaging_(user, data) {
   if (manifest.databaseId !== backup.databaseFileId || manifest.version !== 1) {
     throw new Error('Manifest backup tidak sesuai.');
   }
+  progress(10);
   const destination = DriveApp.getFolderById(
     PropertiesService.getScriptProperties().getProperty('ROOT_FOLDER_ID')
   ).createFolder('RESTORE-STAGING-' + now_().replace(/[:.]/g, '-'));
   const restored = DriveApp.getFileById(manifest.databaseId)
     .makeCopy('Healthy Vibes - STAGING', destination);
+  progress(20);
+  let copiedCount = 0;
   const mappings = {};
   const folders = {};
   Object.keys(manifest.folders).forEach(function (kind) {
@@ -58,7 +80,9 @@ function restoreStaging_(user, data) {
     const copy = DriveApp.getFileById(entry.backupId)
       .makeCopy(entry.name, DriveApp.getFolderById(folders[entry.kind]));
     mappings[entry.originalId] = copy.getId();
+    progress(20 + Math.floor(60 * ++copiedCount / Math.max(1, manifest.files.length)));
   });
+  progress(80);
   const db = SpreadsheetApp.openById(restored.getId());
   // Backup lama dibersihkan pada salinan staging, tanpa menyentuh produksi.
   removeShippingConfirmation_(db);
@@ -109,6 +133,7 @@ function restoreStaging_(user, data) {
     sessions.getRange(2, HV_SCHEMA.Sessions.indexOf('revoked') + 1, sessions.getLastRow() - 1, 1)
       .setValues(Array.from({ length: sessions.getLastRow() - 1 }, function () { return [true]; }));
   }
+  progress(95);
   destination.createFile('konfigurasi-staging.json', JSON.stringify({
     DATABASE_ID: restored.getId(),
     ROOT_FOLDER_ID: destination.getId(),

@@ -2055,11 +2055,31 @@
     element.hidden = false;
     const running = status === 'running';
     const done = status === 'done';
-    // Server hanya mengirim hasil akhir: 0% sebelum konfirmasi, 100% setelah sukses.
+    // Progres berdasarkan laporan server; 100% hanya setelah respons sukses.
     // Jangan menampilkan persentase perkiraan atau animasi bolak-balik.
-    const percent = done ? 100 : 0;
-    element.innerHTML = '<p class="mb-2">' + (running ? 'Sedang diproses (0%)' : done ? 'Selesai (100%)' : 'Keberhasilan belum dapat dipastikan. ' + safe(error.message) + ' Periksa Google Drive dan BackupLog sebelum mengulang.') + '</p>' +
+    const percent = done ? 100 : Math.min(99, Math.max(0, Number(result && result.percent) || 0));
+    element.innerHTML = '<p class="mb-2">' + (running ? 'Sedang diproses (' + percent + '%)' : done ? 'Selesai (100%)' : 'Keberhasilan belum dapat dipastikan. ' + safe(error.message) + ' Periksa Google Drive dan BackupLog sebelum mengulang.') + '</p>' +
       (running || done ? '<div class="progress" role="progressbar" aria-label="Proses backup atau pemulihan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><div class="progress-bar bg-success" style="width:' + percent + '%"></div></div>' : '');
+  }
+
+  // Polling progres server, tanpa animasi atau persentase buatan.
+  async function runBackupWithProgress(action, data, element) {
+    if (!element) return rpc(action, data, true);
+    const progressId = crypto.randomUUID();
+    let finished = false, timer, last = 0;
+    async function poll() {
+      try {
+        const result = await rpc('backupProgress', { progressId: progressId }, true);
+        if (!finished) {
+          last = Math.max(last, Number(result.percent) || 0);
+          backupProgress(element, 'running', { percent: last });
+        }
+      } catch (error) { /* Pertahankan nilai terakhir jika polling gagal. */ }
+      if (!finished) timer = setTimeout(poll, 1500);
+    }
+    timer = setTimeout(poll, 800);
+    try { return await rpc(action, Object.assign({}, data, { progressId: progressId }), true); }
+    finally { finished = true; clearTimeout(timer); }
   }
 
   // Pemilih backup internal: pencarian tanggal, halaman, dan pilihan tanpa mengetik ID.
@@ -2072,11 +2092,9 @@
       picker.innerHTML = '<label for="backup-search">Cari tanggal backup (DD/MM/YYYY)</label>' +
         '<div class="hv-backup-search"><input class="form-control" id="backup-search" value="' + safe(query) + '">' +
         '<button type="button" class="btn btn-outline-dark" data-picker="search">Cari / Refresh</button></div>' +
-        '<div class="hv-backup-list">' + (result.items.length ? result.items.map(function (item, index) {
-          return '<div class="hv-backup-entry"><strong>' + safe(item.name) + '</strong><div>' + safe(dateTimeText(item.createdAt)) + ' WITA</div>' +
-            '<div>' + (item.available ? 'Backup selesai · ' + item.fileCount + ' berkas data' : 'Backup tidak tersedia atau manifest tidak valid') + '</div>' +
-            (item.available ? '<a target="_blank" rel="noopener noreferrer" href="https://drive.google.com/drive/folders/' + encodeURIComponent(item.folderId) + '">Buka folder</a> <button type="button" class="btn btn-outline-dark btn-sm" data-picker="select" data-index="' + index + '">Pilih</button>' : '') + '</div>';
-        }).join('') : '<p>Tidak ada backup selesai.</p>') + '</div>' +
+        '<div class="hv-backup-list"><table class="hv-backup-table"><thead><tr><th>Nama File</th><th>Tanggal Backup</th><th>Aksi</th></tr></thead><tbody>' + (result.items.length ? result.items.map(function (item, index) {
+          return '<tr><td>' + safe(item.name) + '</td><td>' + safe(dateTimeText(item.createdAt)) + ' WITA</td><td><input type="checkbox" aria-label="Pilih backup ' + safe(item.name) + '" data-picker="select" data-index="' + index + '"' + (!item.available ? ' disabled' : '') + (item.available && form.elements.folderId.value === item.folderId ? ' checked' : '') + '></td></tr>';
+        }).join('') : '<tr><td colspan="3">Tidak ada backup selesai.</td></tr>') + '</tbody></table></div>' +
         '<div class="hv-backup-search"><button type="button" class="btn btn-outline-dark btn-sm" data-picker="prev"' + (result.offset === 0 ? ' disabled' : '') + '>Sebelumnya</button>' +
         '<button type="button" class="btn btn-outline-dark btn-sm" data-picker="next"' + (result.offset + 10 >= result.total ? ' disabled' : '') + '>Berikutnya</button>' +
         '<button type="button" class="btn btn-outline-dark btn-sm" data-picker="close">Tutup</button></div>';
@@ -2091,10 +2109,16 @@
         if (action === 'select') {
           const item = result.items[Number(button.dataset.index)];
           if (!item || !item.available) return;
+          if (!button.checked) {
+            form.elements.folderId.value = '';
+            form.querySelector('#backup-selection').textContent = 'Belum ada backup dipilih.';
+            form.querySelector('[type="submit"]').disabled = true;
+            return;
+          }
+          picker.querySelectorAll('[data-picker="select"]').forEach(function (input) { input.checked = input === button; });
           form.elements.folderId.value = item.folderId;
           form.querySelector('#backup-selection').textContent = item.name + ' · ' + dateTimeText(item.createdAt) + ' WITA';
           form.querySelector('[type="submit"]').disabled = false;
-          picker.hidden = true;
           return;
         }
         openBackupPicker(form, action === 'next' ? result.offset + 10 : action === 'prev' ? Math.max(0, result.offset - 10) : 0, action === 'search' ? picker.querySelector('#backup-search').value : query);
@@ -2296,7 +2320,7 @@
           const progress = document.getElementById('backup-progress');
           backupProgress(progress, 'running');
           try {
-            const result = await rpc('backup', {}, true);
+            const result = await (progress ? runBackupWithProgress('backup', {}, progress) : rpc('backup', {}, true));
             backupProgress(progress, 'done', result);
           } catch (error) {
             backupProgress(progress, 'error', null, error);
@@ -2595,7 +2619,7 @@
       const progress = document.getElementById('restore-progress');
       backupProgress(progress, 'running');
       try {
-        const result = await rpc('restoreStaging', data, true);
+        const result = await runBackupWithProgress('restoreStaging', data, progress);
         backupProgress(progress, 'done', result);
       } catch (error) {
         backupProgress(progress, 'error', null, error);

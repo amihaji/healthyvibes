@@ -271,7 +271,9 @@ function storeAsset_(data) {
 }
 
 // Backup membuat salinan privat lengkap, tidak menghapus/menimpa produksi.
-function backup_(user) {
+function backup_(user, progress) {
+  progress = progress || function () {};
+  progress(5);
   const destination = folder_('BACKUP').createFolder(
     'BACKUP-' + now_().replace(/[:.]/g, '-')
   );
@@ -290,12 +292,21 @@ function backup_(user) {
     files: [],
     folders: {}
   };
-  ['PRODUK', 'INVOICE', 'STRUK', 'TANDATERIMA'].forEach(function (kind) {
+  progress(15);
+  // Hitung daftar berkas sebelum menyalin agar persentase berdasarkan pekerjaan nyata.
+  const kinds = ['PRODUK', 'INVOICE', 'STRUK', 'TANDATERIMA'];
+  const sources = {};
+  let total = 0, copiedCount = 0;
+  kinds.forEach(function (kind) {
+    const files = folder_(kind).getFiles();
+    sources[kind] = [];
+    while (files.hasNext()) { sources[kind].push(files.next()); total++; }
+  });
+  progress(20);
+  kinds.forEach(function (kind) {
     const target = destination.createFolder(kind);
     manifest.folders[kind] = target.getId();
-    const files = folder_(kind).getFiles();
-    while (files.hasNext()) {
-      const original = files.next();
+    sources[kind].forEach(function (original) {
       const copied = original.makeCopy(original.getName(), target);
       manifest.files.push({
         originalId: original.getId(),
@@ -303,8 +314,10 @@ function backup_(user) {
         kind: kind,
         name: original.getName()
       });
-    }
+      progress(20 + Math.floor(70 * ++copiedCount / Math.max(1, total)));
+    });
   });
+  progress(95);
   destination.createFile('manifest.json', JSON.stringify(manifest), 'application/json');
   patch_('BackupLog', log, { databaseFileId: copy.getId(), status: 'COMPLETED' });
   audit_(user, 'BACKUP', log.id, 'Salinan privat; bukan restore otomatis.');

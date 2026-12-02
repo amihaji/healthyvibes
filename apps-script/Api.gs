@@ -101,6 +101,9 @@ function api_(request) {
     }
     // Foto hanya dibaca, jadi tidak perlu mengantre lock transaksi stok/pembayaran.
     // Dispatcher tetap membatasi foto ke produk aktif; izin Drive tidak diubah.
+    if (request.action === 'backupProgress') {
+      return { ok: true, data: readBackupProgress_(request.token, request.data || {}) };
+    }
     if (request.action === 'productPhoto') {
       return { ok: true, data: dispatch_(request) };
     }
@@ -191,9 +194,9 @@ function dispatch_(request) {
     download: function () { return download_(user, data); },
     shipping: function () { return saveShipping_(user, data); },
     report: function () { return report_(user, data); },
-    backup: function () { return backup_(user); },
+    backup: function () { return backup_(user, data.progressId ? backupProgressWriter_(request.token, data) : undefined); },
     listBackups: function () { return listBackups_(data); },
-    restoreStaging: function () { return restoreStaging_(user, data); }
+    restoreStaging: function () { return restoreStaging_(user, data, data.progressId ? backupProgressWriter_(request.token, data) : undefined); }
   };
   return operations[action]();
 }
