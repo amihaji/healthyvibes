@@ -1732,3 +1732,15 @@ body { background:var(--hv-canvas); }
 #login-pass::-ms-reveal {
   display: none;
 }
+
+/* D.2.9: Khusus menu HP, lebar tombol mengikuti ikon dan teks.
+   Garis bawah hover/aktif otomatis mengikuti lebar tombol, bukan container.
+   Logout tetap selebar container; desktop tidak berubah. */
+@media (max-width: 767px) {
+  .site-nav > .nav-button,
+  .site-nav .header-user {
+    align-self: flex-start;
+    width: fit-content;
+    max-width: 100%;
+  }
+}
