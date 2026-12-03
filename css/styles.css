@@ -1914,3 +1914,21 @@ body { font-size: var(--hv-body-size); line-height: 1.5; }
   /* Input tetap 16px agar Safari tidak memperbesar layar saat fokus.
      Tombol ikon dan area sentuh tidak diperkecil lagi. */
 }
+
+/* E.1.4: Sudut seluruh tabel data dan pembungkus tabel dibuat siku.
+   Berlaku pada semua ukuran layar; tidak mengubah tombol, kartu,
+   ukuran font, scroll horizontal maupun kolom Aksi sticky. */
+.table-wrap,
+#admin-body .table-wrap,
+.users-table-wrap,
+.table-responsive,
+.hv-backup-list,
+table,
+table > thead,
+table > tbody,
+table > tfoot,
+table tr,
+table th,
+table td {
+  border-radius: 0;
+}
