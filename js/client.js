@@ -1320,14 +1320,14 @@
   function monthlyAmountChart(rows) {
     const max = Math.max(1, ...rows.map(function (row) { return Number(row.amount) || 0; }));
     const colors = ['#0d766c', '#2879ae', '#e28a39', '#7c65b8', '#c15e75', '#278b82'];
-    return '<section class="panel hv-chart-panel hv-monthly-panel"><h2 class="h5">Total nominal transaksi per bulan</h2>' +
+    return '<section class="panel hv-chart-panel hv-monthly-panel"><h2 class="h5">Total nominal transaksi per bulan (Satuan Rp)</h2>' +
       '<p class="hv-chart-note">12 bulan terakhir (WITA). Total tagihan pesanan, bukan pembayaran diterima. Pesanan batal tidak dihitung.</p>' +
       '<div class="hv-monthly-scroll"><div class="hv-monthly-bars" role="img" aria-label="Grafik batang total nominal transaksi bulanan">' +
       rows.map(function (row, index) {
         const value = Math.max(0, Number(row.amount) || 0);
         const height = value ? Math.max(4, value / max * 100) : 0;
-        return '<div class="hv-monthly-bar-item" title="' + safe(row.month + ': ' + rupiah(value)) + '">' +
-          '<span class="hv-monthly-bar-value">' + safe(value ? rupiah(value) : '0') + '</span>' +
+        return '<div class="hv-monthly-bar-item" title="' + safe(row.month + ': ' + value.toLocaleString('id-ID')) + '">' +
+          '<span class="hv-monthly-bar-value">' + safe(value.toLocaleString('id-ID')) + '</span>' +
           '<div class="hv-monthly-bar-track"><div class="hv-monthly-bar" style="height:' + height + '%;background:' + colors[index % colors.length] + '"></div></div>' +
           '<span class="hv-monthly-month">' + safe(row.month.slice(5) + '/' + row.month.slice(2, 4)) + '</span></div>';
       }).join('') + '</div></div></section>';
@@ -1408,7 +1408,7 @@
         monthlyUnitsChart(kpi.monthlyTransactions || []) +
         '</div>' +
         '<div class="hv-dashboard-charts">' +
-        adminBars('Nilai transaksi per kategori', kpi.byCategory || [], rupiah) +
+        adminBars('Nilai transaksi per kategori (Satuan Rp)', kpi.byCategory || [], function (value) { return Number(value || 0).toLocaleString('id-ID'); }) +
         adminBars('5 produk terlaris (jumlah unit)', kpi.topProducts || [], String) +
         '</div><section class="panel"><h2 class="h5">Preorder untuk hari ini (WITA)</h2>' +
         ((kpi.preorderProducts || []).length ? '<div class="table-wrap"><table class="table"><thead><tr><th>Produk</th><th>Jumlah</th></tr></thead><tbody>' +
