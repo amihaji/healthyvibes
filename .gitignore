@@ -10,3 +10,6 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Arsip preview lokal TRAE tidak diperlukan dalam source aktif.
+.trae-html-share-packages/
