@@ -1766,3 +1766,14 @@ body { background:var(--hv-canvas); }
 .hv-backup-table th:last-child, .hv-backup-table td:last-child { position: sticky; right: 0; z-index: 1; background: #fff; text-align: center; box-shadow: none; }
 .hv-backup-table th:last-child { background: #eef5f0; }
 .hv-backup-table input[type=checkbox] { width: 20px; height: 20px; accent-color: #17846d; }
+
+/* Tabel pemilih backup: ukuran font mengikuti tabel Pesanan.
+   Padding vertikal diperkecil dan tinggi minimum input umum dinonaktifkan
+   khusus checkbox agar baris lebih rapat. Sticky Aksi tetap dipertahankan. */
+.hv-backup-table { font-size: 13px; }
+.hv-backup-table th, .hv-backup-table td { padding: 8px 12px; line-height: 1.4; vertical-align: middle; }
+.hv-backup-table input[type=checkbox] { min-height: 20px; min-width: 20px; margin: 0; padding: 0; vertical-align: middle; }
+@media (max-width: 767px) {
+  .hv-backup-table { font-size: 12px; }
+  .hv-backup-table th, .hv-backup-table td { padding: 8px 10px; }
+}

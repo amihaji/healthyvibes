@@ -1,4 +1,3 @@
-D.2.9 Fix Desain Tabel Backup
-Ganti hanya css/styles.css dengan file dalam ZIP ini. Commit dan push, lalu refresh website.
-Perubahan: menghapus bayangan vertikal kolom Aksi pada tabel backup. Sticky Right, checkbox, progress Backup dan Restore tetap.
-Tidak perlu clasp push atau deploy Apps Script.
+D.2.9 - Tabel Backup Rapat
+Ganti css/styles.css saja, commit dan refresh. Tidak perlu deploy Apps Script.
+Font 13px desktop / 12px mobile, padding vertikal 8px. Sticky Aksi tetap.
