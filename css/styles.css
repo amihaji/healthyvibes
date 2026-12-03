@@ -1777,3 +1777,16 @@ body { background:var(--hv-canvas); }
   .hv-backup-table { font-size: 12px; }
   .hv-backup-table th, .hv-backup-table td { padding: 8px 10px; }
 }
+
+/* E.1.0: Pada tablet, keranjang samping sudah disembunyikan oleh aturan
+   1050px. Pertahankan bilah keranjang agar Checkout tetap dapat diakses.
+   Navigasi bawah khusus HP dan tampilan desktop tidak berubah. */
+@media (min-width: 768px) and (max-width: 1050px) {
+  .shop-layout + .mobile-cart { display: flex !important; }
+}
+/* E.1.0: Sisakan ruang gulir untuk navigasi bawah dan keranjang HP,
+   terutama saat fokus keyboard berpindah ke tombol di bagian bawah. */
+@media (max-width: 767px) {
+  html { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  html:has(.mobile-cart) { scroll-padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+}
