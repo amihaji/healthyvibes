@@ -1844,3 +1844,73 @@ body { font-size: var(--hv-body-size); line-height: 1.5; }
   .hv-category-pill { min-height: 36px; }
   .icon-button { height: 38px; min-height: 38px; }
 }
+
+/* E.1.2: UI ringkas khusus HP. Ukuran kontrol tetap nyaman disentuh;
+   desktop/tablet, fungsi bisnis dan aturan sticky tabel tidak diubah. */
+@media (max-width: 767px) {
+  :root { --hv-body-size: .8125rem; --hv-button-size: .75rem; --hv-heading-size: 1.25rem; --hv-subheading-size: 1rem; }
+  #app h3 { font-size: .9375rem; }
+  .btn:not(.brand):not(.action-icon) { min-height: 36px; padding: 6px 10px; }
+  .hv-category-pill { min-height: 36px; padding: 6px 10px; font-size: 12px; }
+  .shop-layout .product-card .btn-primary { min-height: 36px; }
+  .admin-toolbar { padding: 10px 12px; gap: 8px; }
+  .admin-toolbar .admin-account { font-size: 12px; }
+  .admin-layout { gap: 10px; }
+  .admin-menu-toggle { padding: 10px 12px; border-radius: 14px; }
+  .admin-menu-title { font-size: 13px; }
+  .admin-menu-current { font-size: 11px; }
+  .admin-nav { gap: 4px; padding: 6px; }
+  .admin-nav .btn { min-height: 36px; padding: 6px 8px; font-size: 12px; }
+  #admin-body .kpis { gap: 8px; margin-bottom: 12px; }
+  #admin-body .kpi { min-width: 0; padding: 10px; border-radius: 14px; container-type: inline-size; }
+  #admin-body .kpi small { display: block; font-size: 11px; line-height: 1.4; margin-bottom: 4px; }
+  #admin-body .kpi strong { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+  #admin-body .kpi:nth-child(3) strong { font-size: clamp(12px, 13cqi, 17px); font-variant-numeric: tabular-nums; }
+  #admin-body > .panel, #admin-body .hv-monthly-panel, #admin-body .hv-chart-panel { padding: 12px; border-radius: 14px; }
+  #admin-body .hv-chart-label { font-size: 12px; gap: 6px; }
+  #admin-body .hv-chart-note { font-size: 11px; }
+  #admin-body .hv-admin-quick-item { min-height: 68px; padding: 8px 5px; font-size: 12px; }
+  #admin-body .hv-admin-quick-item > .ui-icon:first-child { width: 20px; height: 20px; }
+  .admin-actions .btn, #admin-body [data-new], #admin-body #previous-master, #admin-body #next-master, #admin-body #previous-orders, #admin-body #next-orders { min-height: 36px; }
+  #admin-body .record-actions { gap: 6px; }
+  #admin-body .record-actions .action-icon { width: 34px; height: 34px; min-width: 34px; min-height: 34px; flex-basis: 34px; border-radius: 8px; }
+  #admin-body .table thead th, #admin-body .table tbody td { padding: 7px 8px; }
+  #admin-body :is(#master-search,#order-search,#order-filter) { min-height: 38px; }
+  #editor { padding: 12px; }
+  #editor-title { font-size: 16px; }
+  #editor-content .form-control, #editor-content .form-select { min-height: 38px; }
+  #editor-content #order-action-form button[type=submit] { min-height: 36px; }
+  #editor-content .order-action-grid { gap: 8px; }
+  /* Input tetap 16px untuk mencegah zoom otomatis Safari iOS. */
+}
+
+/* E.1.3: Standar 320px untuk seluruh HP. Font dan tombol tidak
+   membesar mengikuti viewport. Nominal dashboard tetap utuh. */
+@media (max-width: 767px) {
+  :root { --hv-body-size: .75rem; --hv-button-size: .6875rem; --hv-heading-size: 1.125rem; --hv-subheading-size: .9375rem; }
+  #app h3 { font-size: 14px; }
+  #app .shop-hero h1 { font-size: 20px; }
+  #app .product-card h2 { font-size: 13px; }
+  #app .hero-copy p, .product-card .description { font-size: 12px; }
+  .btn:not(.brand):not(.action-icon) { font-size: 11px; padding: 5px 8px; min-height: 36px; gap: 4px; }
+  .hv-category-pill { font-size: 11px; padding: 5px 8px; }
+  .nav-button, .header-user { font-size: 12px; }
+  .hv-bottom-nav button { font-size: 11px; }
+  .admin-toolbar { padding: 8px; }
+  .admin-menu-toggle { padding: 8px 10px; }
+  .admin-menu-title { font-size: 12px; }
+  .admin-menu-current { font-size: 10px; }
+  .admin-nav .btn { font-size: 11px; padding: 5px 8px; }
+  #admin-body .kpis { gap: 6px; }
+  #admin-body .kpi { padding: 7px; border-radius: 12px; }
+  #admin-body .kpi small { font-size: 10px; }
+  #admin-body .kpi strong { font-size: 14px; }
+  #admin-body .kpi:nth-child(3) strong { font-size: 11px; white-space: nowrap; overflow-wrap: normal; overflow-x: auto; }
+  #app #admin-body > .panel, #admin-body .hv-monthly-panel, #admin-body .hv-chart-panel { padding: 9px; }
+  #admin-body .hv-admin-quick-item { font-size: 11px; min-height: 60px; padding: 6px 4px; }
+  #admin-body .hv-chart-label, #admin-body .table, .hv-backup-table { font-size: 11px; }
+  #admin-body .table thead th, #admin-body .table tbody td, .hv-backup-table th, .hv-backup-table td { padding: 6px; }
+  #editor-title { font-size: 15px; }
+  /* Input tetap 16px agar Safari tidak memperbesar layar saat fokus.
+     Tombol ikon dan area sentuh tidak diperkecil lagi. */
+}
