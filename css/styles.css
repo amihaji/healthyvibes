@@ -1762,6 +1762,7 @@ body { background:var(--hv-canvas); }
 .hv-backup-table { width: 100%; border-collapse: separate; border-spacing: 0; white-space: nowrap; }
 .hv-backup-table th, .hv-backup-table td { padding: 10px 12px; border-bottom: 1px solid #dce7df; }
 .hv-backup-table th { background: #eef5f0; }
-.hv-backup-table th:last-child, .hv-backup-table td:last-child { position: sticky; right: 0; z-index: 1; background: #fff; text-align: center; box-shadow: -3px 0 6px #0001; }
+/* Kolom Aksi tetap sticky tanpa bayangan vertikal, agar tabel terlihat menyatu. */
+.hv-backup-table th:last-child, .hv-backup-table td:last-child { position: sticky; right: 0; z-index: 1; background: #fff; text-align: center; box-shadow: none; }
 .hv-backup-table th:last-child { background: #eef5f0; }
 .hv-backup-table input[type=checkbox] { width: 20px; height: 20px; accent-color: #17846d; }

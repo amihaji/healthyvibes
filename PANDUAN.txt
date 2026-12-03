@@ -1,4 +1,4 @@
-D.2.9 - Progress aktual dan tabel pemilih backup
-Ganti js/client.js, css/styles.css, apps-script/Api.gs, Files.gs, Recovery.gs dan tests/frontend-api.test.cjs. Commit/push GitHub, clasp push, Deploy > Manage deployments > Edit > New version > Deploy. Refresh browser.
-Progress berdasarkan tahapan dan jumlah file tersalin, bukan estimasi waktu. Polling 1,5 detik; dapat melompati angka. 100% hanya setelah respons sukses. Cache sementara terikat token sesi dan ID operasi. Jika polling gagal, nilai terakhir dipertahankan. Uji Drive aktual diperlukan.
-Centang satu backup; klik Pulihkan dan konfirmasi. Kolom Aksi sticky. Produksi tidak ditimpa.
+D.2.9 Fix Desain Tabel Backup
+Ganti hanya css/styles.css dengan file dalam ZIP ini. Commit dan push, lalu refresh website.
+Perubahan: menghapus bayangan vertikal kolom Aksi pada tabel backup. Sticky Right, checkbox, progress Backup dan Restore tetap.
+Tidak perlu clasp push atau deploy Apps Script.
