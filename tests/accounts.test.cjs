@@ -751,3 +751,21 @@ test('Balasan sesi lama tidak mencabut sesi konsumen baru', async () => {
   await assert.rejects(context.rpc('myOrders', {}), /Sesi berakhir/);
   assert.equal(state.token, 'new-token');
 });
+
+test('E1.6 diagnosis Fonnte mencatat kategori aman tanpa respons rahasia', () => {
+  const { context, user, audits, tables } = accountFixture();
+  context.UrlFetchApp.fetch = () => ({ getResponseCode: () => 200,
+    getContentText: () => JSON.stringify({ status: false, reason: 'device disconnected SECRET' }) });
+  assert.deepEqual(plain(context.requestPasswordReset_({ username: user.username, channel: 'whatsapp' })), { accepted: true });
+  assert.equal(audits[0][3], 'whatsapp | HTTP_200_DEVICE_OFFLINE');
+  assert.ok(!JSON.stringify(audits).includes('SECRET'));
+  assert.ok(tables.PasswordResets[0].usedAt);
+});
+test('E1.6 tes manual memakai target konfigurasi tanpa token reset', () => {
+  const { context, properties, deliveries, tables } = accountFixture();
+  properties.set('FONNTE_TEST_TARGET', '08123456789');
+  assert.equal(context.testHealthyVibesFonnte().code, 'HTTP_200_ACCEPTED');
+  assert.equal(deliveries[0].payload.target, '628123456789');
+  assert.equal(tables.PasswordResets.length, 0);
+  assert.ok(!deliveries[0].payload.message.includes('#reset='));
+});

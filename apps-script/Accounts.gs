@@ -80,7 +80,8 @@ function requestPasswordReset_(data) {
     try { sendPasswordReset_(user, channel); }
     catch (error) {
       // Pesan provider dapat berisi tautan rahasia; jangan simpan error mentah.
-      audit_({ id: 'SYSTEM' }, 'PASSWORD_RESET_DELIVERY_FAILED', user.id, channel);
+      audit_({ id: 'SYSTEM' }, 'PASSWORD_RESET_DELIVERY_FAILED', user.id,
+        channel + (channel === 'whatsapp' && error.fonnteCode ? ' | ' + error.fonnteCode : ''));
     }
   }
   return { accepted: true };
@@ -98,8 +99,12 @@ function sendPasswordReset_(user, channel) {
     !frontendOrigins_().includes(appUrl.match(/^https:\/\/[^/]+/)[0])) {
     throw new Error('PUBLIC_APP_URL harus memakai alamat website yang diizinkan.');
   }
-  const key = channel === 'whatsapp' && props.getProperty('FONNTE_TOKEN');
-  if (channel === 'whatsapp' && !key) { throw new Error('FONNTE_TOKEN belum diatur di Script Properties.'); }
+  const key = channel === 'whatsapp' && String(props.getProperty('FONNTE_TOKEN') || '').trim();
+  if (channel === 'whatsapp' && !key) {
+    const failure = new Error('FONNTE_TOKEN belum diatur di Script Properties.');
+    failure.fonnteCode = 'TOKEN_MISSING';
+    throw failure;
+  }
   const token = token_();
   const reset = append_('PasswordResets', {
     id: id_(), userId: user.id, tokenHash: digest_(token), channel: channel,
@@ -112,18 +117,18 @@ function sendPasswordReset_(user, channel) {
     if (channel === 'email') {
       MailApp.sendEmail({ to: destination, subject: 'Reset Password Healthy Vibes', body: message });
     } else {
-      const response = UrlFetchApp.fetch('https://api.fonnte.com/send', {
-        method: 'post', headers: { Authorization: key },
-        payload: { target: destination, message: message, countryCode: '62' },
-        muteHttpExceptions: true
-      });
-      if (response.getResponseCode() !== 200 || JSON.parse(response.getContentText()).status !== true) {
-        throw new Error('Pengiriman WhatsApp gagal.');
+      const result = sendFonnteDiagnostic_(key, destination, message);
+      if (!result.ok) {
+        const failure = new Error('Pengiriman WhatsApp gagal.');
+        failure.fonnteCode = result.code;
+        throw failure;
       }
     }
   } catch (error) {
     patch_('PasswordResets', reset, { usedAt: now_() });
-    throw new Error('Tautan reset belum dapat dikirim. Periksa konfigurasi pengiriman.');
+    const failure = new Error('Tautan reset belum dapat dikirim. Periksa konfigurasi pengiriman.');
+    if (error.fonnteCode) { failure.fonnteCode = error.fonnteCode; }
+    throw failure;
   }
   audit_({ id: 'SYSTEM' }, 'PASSWORD_RESET_SENT', user.id, channel);
   return { accepted: true };
@@ -252,4 +257,47 @@ function saveCustomerDelivery_(user, order) {
     name: order.name, phone: order.phone, areaId: order.areaId || '', address: order.address || '',
     receipt: order.receipt, shippingRateId: shipping ? shipping.id : ''
   }) });
+}
+
+
+// E.1.6: diagnosis aman. Jangan mencatat respons mentah, nomor, token atau tautan.
+function sendFonnteDiagnostic_(key, destination, message) {
+  if (!key) { return { ok: false, code: 'TOKEN_MISSING' }; }
+  const target = String(destination || '').trim().replace(/[\s()+-]/g, '').replace(/^0/, '62');
+  if (!/^628[0-9]{7,12}$/.test(target)) { return { ok: false, code: 'INVALID_TARGET' }; }
+  let response;
+  try {
+    response = UrlFetchApp.fetch('https://api.fonnte.com/send', {
+      method: 'post', headers: { Authorization: key },
+      payload: { target: target, message: message, countryCode: '62' },
+      muteHttpExceptions: true
+    });
+  } catch (error) { return { ok: false, code: 'FETCH_EXCEPTION' }; }
+  const http = Number(response.getResponseCode());
+  let body;
+  try { body = JSON.parse(response.getContentText()); }
+  catch (error) { return { ok: false, code: 'HTTP_' + http + '_INVALID_JSON' }; }
+  if (http === 200 && body && body.status === true) {
+    return { ok: true, code: 'HTTP_200_ACCEPTED' };
+  }
+  // Klasifikasi indikasi provider; hanya label tetap yang keluar dari fungsi.
+  const reason = body && [body.reason, body.detail, body.message].filter(function (v) {
+    return typeof v === 'string';
+  }).join(' ').toLowerCase() || '';
+  let category = 'PROVIDER_REJECTED';
+  if (/token|unauthoriz|forbidden/.test(reason) || http === 401 || http === 403) { category = 'TOKEN_OR_AUTH'; }
+  else if (/disconnect|not connect|offline/.test(reason)) { category = 'DEVICE_OFFLINE'; }
+  else if (/quota|limit|credit|balance|package/.test(reason)) { category = 'QUOTA_OR_LIMIT'; }
+  else if (/target|number|recipient/.test(reason)) { category = 'TARGET_REJECTED'; }
+  return { ok: false, code: 'HTTP_' + http + '_' + category };
+}
+
+// Jalankan manual dari editor Apps Script. Tidak terdaftar sebagai operasi API publik.
+function testHealthyVibesFonnte() {
+  const props = PropertiesService.getScriptProperties();
+  const key = String(props.getProperty('FONNTE_TOKEN') || '').trim();
+  const target = props.getProperty('FONNTE_TEST_TARGET');
+  const result = sendFonnteDiagnostic_(key, target, 'Healthy Vibes: tes pengiriman WhatsApp. Tidak perlu membalas.');
+  console.log(JSON.stringify(result));
+  return result;
 }
