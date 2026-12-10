@@ -13,3 +13,6 @@ node_modules/
 
 # Arsip preview lokal TRAE tidak diperlukan dalam source aktif.
 .trae-html-share-packages/
+
+# ID project clasp dikonfigurasi secara lokal.
+.clasp.json

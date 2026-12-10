@@ -342,7 +342,7 @@ function verifyPayment_(user, data) {
       throw new Error('Referensi pembayaran sudah digunakan.');
     }
     append_('Payments', {
-      id: id_(),
+      id: recordId_('Payments'),
       requestId: reference,
       orderId: order.id,
       amount: amount,
@@ -428,7 +428,7 @@ function saveTestimonial_(user, data) {
   const comment = String(data.comment || '').trim();
   if (comment.length > 1000) { throw new Error('Masukan maksimal 1000 karakter.'); }
   const record = {
-    id: Utilities.getUuid(), orderId: order.id, customerId: user.id,
+    id: recordId_('Testimonials'), orderId: order.id, customerId: user.id,
     rating: rating, aspectsJson: JSON.stringify(aspects), comment: comment,
     createdAt: new Date().toISOString()
   };

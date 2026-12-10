@@ -20,7 +20,7 @@ function saveMaster_(user, data) {
   requireMenu_(user, table, true);
   const input = data.record || {};
   const old = rows_(table).find(function (row) { return row.id === input.id; });
-  const record = Object.assign({}, old || {}, { id: old ? old.id : id_() });
+  const record = Object.assign({}, old || {}, { id: old ? old.id : recordId_(table) });
   const active = input.active !== false;
   record.active = active;
   record.updatedAt = now_();
@@ -268,7 +268,8 @@ function deleteMaster_(user, data) {
     });
   }
   // Nomor baris dibaca ulang di bawah lock API, bukan dipercaya dari browser.
-  const sheet = database_().getSheetByName(table);
+  const sheet = databaseSheet_(table);
+  forgetRows_(table);
   sheet.deleteRow(record._row);
   audit_(user, 'DELETE_' + table, record.id, 'Baris master dihapus.');
   return { id: record.id, deleted: true };
@@ -520,7 +521,7 @@ function saveShipping_(user, data) {
   const old = rows_('Shipping').find(function (row) { return row.orderId === order.id; });
   const amounts = orderAmounts_(order);
   const record = {
-    id: old ? old.id : id_(),
+    id: old ? old.id : recordId_('Shipping'),
     orderId: order.id,
     provider: amounts.shippingIncluded ? amounts.shippingProvider : old ? old.provider : 'Pengiriman pesanan lama',
     fee: amounts.shippingIncluded ? amounts.shippingFee : old ? old.fee : 0,

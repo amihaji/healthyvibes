@@ -2183,6 +2183,7 @@ test('Skema dan tampilan baru tidak memakai persetujuan ongkir lama', function (
 
 test('Simpan/edit ongkir memberi petunjuk installer jika tab ShippingRates belum ada', function () {
   const context = backend();
+  vm.runInContext(source('apps-script/Schema.gs'), context);
   context.database_ = () => ({ getSheetByName: () => null });
   let writes = 0;
   context.writeSheetRow_ = () => { writes += 1; };

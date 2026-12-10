@@ -7,13 +7,111 @@ function requireSetupAccess_() {
   }
 }
 
-// Membuka database privat memakai ID dari Script Properties.
-function database_() {
-  const id = PropertiesService.getScriptProperties().getProperty('DATABASE_ID');
+// Pengelola database. Peta cache hanya berlaku selama satu operasi terkunci.
+const HV_LOG_TABLES = ['AuditLog', 'BackupLog'];
+let hvDbOperation_ = null;
+
+function databaseLayout_() {
+  if (hvDbOperation_ && hvDbOperation_.layout) { return hvDbOperation_.layout; }
+  const props = PropertiesService.getScriptProperties();
+  const raw = props.getProperty('HV_DATABASE_LAYOUT');
+  const layout = raw ? JSON.parse(raw) : { mainId: props.getProperty('DATABASE_ID') };
+  if (raw && (!layout || !layout.mainId || !layout.logId || layout.mainId === layout.logId)) {
+    throw new Error('Konfigurasi dua database tidak valid.');
+  }
+  if (hvDbOperation_) { hvDbOperation_.layout = layout; }
+  return layout;
+}
+
+function database_(name) {
+  const layout = databaseLayout_();
+  const id = HV_LOG_TABLES.includes(name) && layout.logId ? layout.logId : layout.mainId;
   if (!id) {
     throw new Error('Database belum dipasang. Jalankan installHealthyVibes dari editor.');
   }
-  return SpreadsheetApp.openById(id);
+  const books = hvDbOperation_ && hvDbOperation_.books;
+  if (!books) { return SpreadsheetApp.openById(id); }
+  if (!books[id]) { books[id] = SpreadsheetApp.openById(id); }
+  return books[id];
+}
+
+function databaseSheet_(name) {
+  if (!Object.prototype.hasOwnProperty.call(HV_SCHEMA, name)) {
+    throw new Error('Tabel database tidak dikenal.');
+  }
+  return database_(name).getSheetByName(name);
+}
+
+function forgetRows_(name) {
+  if (hvDbOperation_) {
+    delete hvDbOperation_.rows[name];
+    hvDbOperation_.dirty = true;
+  }
+}
+
+// Hanya counter ID/kode, tanpa kredensial atau pengaturan autentikasi.
+function exportDatabaseCounters_(mainId) {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  const result = { ids: {}, codes: {} };
+  [['HV_SEQ_', 'ids'], ['MASTER_CODE_', 'codes']].forEach(function (entry) {
+    const prefix = entry[0] + mainId + '_';
+    Object.keys(props).forEach(function (key) {
+      if (key.startsWith(prefix)) { result[entry[1]][key.slice(prefix.length)] = props[key]; }
+    });
+  });
+  return result;
+}
+
+function databaseCounterProperties_(mainId, counters) {
+  const result = {};
+  if (!counters) { return result; }
+  Object.keys(counters.ids || {}).forEach(function (name) {
+    const value = String(counters.ids[name]);
+    if (!Object.prototype.hasOwnProperty.call(HV_SCHEMA, name) || !HV_SCHEMA[name].includes('id') ||
+        !/^[1-9]\d{5}$/.test(value)) { throw new Error('Counter ID backup tidak valid.'); }
+    result['HV_SEQ_' + mainId + '_' + name] = value;
+  });
+  Object.keys(counters.codes || {}).forEach(function (prefix) {
+    const value = String(counters.codes[prefix]);
+    if (!/^[A-Z]{2}$/.test(prefix) || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+      throw new Error('Counter kode backup tidak valid.');
+    }
+    result['MASTER_CODE_' + mainId + '_' + prefix] = value;
+  });
+  return result;
+}
+
+// ID bisnis pesanan dan kunci deterministik pemulihan tetap memakai format lama.
+function recordId_(name) {
+  // Mode E.1.6 tetap dapat dipakai sebelum hasil migrasi diaktifkan.
+  if (!hvDbOperation_ || !databaseLayout_().logId) { return id_(); }
+  if (!HV_SCHEMA[name] || !HV_SCHEMA[name].includes('id')) {
+    throw new Error('Tabel tidak menggunakan ID internal.');
+  }
+  const props = PropertiesService.getScriptProperties();
+  const key = 'HV_SEQ_' + databaseLayout_().mainId + '_' + name;
+  const previous = props.getProperty(key);
+  let highest = 100000;
+  if (previous === null || previous === undefined) {
+    const sheet = databaseSheet_(name);
+    if (!sheet) { throw new Error('Tab ' + name + ' belum tersedia.'); }
+    const count = sheet.getLastRow() - 1;
+    const column = HV_SCHEMA[name].indexOf('id') + 1;
+    if (count > 0) {
+      sheet.getRange(2, column, count, 1).getValues().forEach(function (row) {
+        if (/^[1-9]\d{5}$/.test(String(row[0]))) { highest = Math.max(highest, Number(row[0])); }
+      });
+    }
+  } else {
+    highest = Number(previous);
+    if (!Number.isInteger(highest) || highest < 100000) {
+      throw new Error('Urutan ID tabel ' + name + ' tidak valid.');
+    }
+  }
+  if (highest >= 999999) { throw new Error('ID enam digit untuk ' + name + ' sudah habis.'); }
+  const next = String(highest + 1);
+  props.setProperty(key, next);
+  return next;
 }
 
 // Jenis kolom tanggal mengikuti skema; kolom lain tidak diubah formatnya.
@@ -84,10 +182,18 @@ function sheetWriteValue_(key, value) {
 function writeSheetRow_(sheet, row, headers, record) {
   const sheetName = sheet.getName();
   const range = sheet.getRange(row, 1, 1, headers.length);
-  if (headers.some(function (key) { return temporalKind_(key); })) {
+  forgetRows_(sheetName);
+  const formatsByColumn = headers.map(function (key) {
+    const field = internalSheetKey_(sheetName, key);
+    if ((field === 'id' || /Id$/.test(field)) && /^[1-9]\d{5}$/.test(String(record[field]))) {
+      return '@';
+    }
+    return temporalFormat_(temporalKind_(field));
+  });
+  if (formatsByColumn.some(Boolean)) {
     const formats = range.getNumberFormats()[0];
-    range.setNumberFormats([headers.map(function (key, index) {
-      return temporalFormat_(temporalKind_(key)) || formats[index];
+    range.setNumberFormats([formatsByColumn.map(function (format, index) {
+      return format || formats[index];
     })]);
   }
   range.setValues([headers.map(function (key) {
@@ -103,8 +209,13 @@ function formatHealthyVibesDates() {
     const timezone = 'Asia/Makassar';
     db.setSpreadsheetTimeZone(timezone);
     db.setSpreadsheetLocale('id_ID');
+    const logs = database_('AuditLog');
+    if (logs.getId && db.getId && logs.getId() !== db.getId()) {
+      logs.setSpreadsheetTimeZone(timezone);
+      logs.setSpreadsheetLocale('id_ID');
+    }
     Object.keys(HV_SCHEMA).forEach(function (name) {
-      const sheet = db.getSheetByName(name);
+      const sheet = databaseSheet_(name);
       if (!sheet) { return; }
       const headers = HV_SCHEMA[name];
       const actual = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
@@ -138,9 +249,17 @@ function formatHealthyVibesDates() {
 
 // Membaca baris sebagai objek; nomor baris hanya dipakai di backend.
 function rows_(name) {
-  const db = database_();
+  const cache = hvDbOperation_ && databaseLayout_().logId ? hvDbOperation_.rows : null;
+  if (cache && cache[name]) {
+    return cache[name].map(function (row) { return Object.assign({}, row); });
+  }
+  const db = database_(name);
   const sheet = db.getSheetByName(name);
+  if (cache && (!sheet || !sheet.getLastRow())) {
+    throw new Error('Tabel ' + name + ' belum siap pada layout E.2.');
+  }
   if (!sheet || sheet.getLastRow() < 2) {
+    if (cache) { cache[name] = []; }
     return [];
   }
   const headers = HV_SCHEMA[name];
@@ -148,16 +267,21 @@ function rows_(name) {
   const display = headers.some(function (key) { return temporalKind_(key) === 'time'; })
     ? range.getDisplayValues() : null;
   const timezone = db.getSpreadsheetTimeZone();
-  return range.getValues()
+  const records = range.getValues()
     .map(function (values, index) {
       const result = { _row: index + 2 };
       headers.forEach(function (key, position) {
         const value = values[position];
         const field = internalSheetKey_(name, key);
-        result[field] = sheetReadValue_(field, value, display && display[index][position], timezone);
+        const numericId = cache && typeof value === 'number' &&
+          (field === 'id' || /Id$/.test(field));
+        result[field] = numericId ? String(value) :
+          sheetReadValue_(field, value, display && display[index][position], timezone);
       });
       return result;
     });
+  if (cache) { cache[name] = records.map(function (row) { return Object.assign({}, row); }); }
+  return records;
 }
 
 // Menghindari input pelanggan dibaca sebagai formula Google Sheets.
@@ -173,7 +297,7 @@ function cell_(value) {
 
 // Menambah satu baris mengikuti urutan kolom skema.
 function append_(name, record) {
-  const sheet = database_().getSheetByName(name);
+  const sheet = databaseSheet_(name);
   if (!sheet) {
     throw new Error('Tab ' + name + ' belum ada. Jalankan installHealthyVibes dari editor Google Apps Script untuk melengkapi database.');
   }
@@ -185,7 +309,7 @@ function append_(name, record) {
 // Mengubah kolom yang dikenal saja, tanpa menulis objek tak dikenal ke database.
 function patch_(name, record, changes) {
   const merged = Object.assign({}, record, changes);
-  const sheet = database_().getSheetByName(name);
+  const sheet = databaseSheet_(name);
   if (!sheet) {
     throw new Error('Tab ' + name + ' belum ada. Jalankan installHealthyVibes dari editor Google Apps Script untuk melengkapi database.');
   }
@@ -199,10 +323,18 @@ function withLock_(operation) {
   if (!lock.tryLock(15000)) {
     throw new Error('Sistem sedang memproses pesanan lain. Silakan coba kembali.');
   }
+  hvDbOperation_ = { layout: null, books: Object.create(null), rows: Object.create(null) };
   try {
     return operation();
   } finally {
-    lock.releaseLock();
+    try {
+      if (hvDbOperation_.dirty && hvDbOperation_.layout && hvDbOperation_.layout.logId) {
+        SpreadsheetApp.flush();
+      }
+    } finally {
+      hvDbOperation_ = null;
+      lock.releaseLock();
+    }
   }
 }
 
@@ -262,7 +394,7 @@ function active_(value) {
 // Menulis jejak tindakan tanpa password, token, atau seluruh data pelanggan.
 function audit_(actor, action, entityId, detail) {
   append_('AuditLog', {
-    id: id_(),
+    id: recordId_('AuditLog'),
     createdAt: now_(),
     actorId: actor ? actor.id : 'CUSTOMER',
     action: action,

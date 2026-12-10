@@ -117,7 +117,7 @@ function upload_(user, data, customer) {
   file.setDescription(marker);
   file.setName(fileName);
   append_('Files', {
-    id: id_(),
+    id: recordId_('Files'),
     requestId: requestId,
     orderId: order ? order.id : '',
     productId: product ? product.id : '',
@@ -239,7 +239,7 @@ function uploadStoreAsset_(user, data) {
   const blob = imageBlob_(data);
   const file = folder_('PRODUK').createFile(blob);
   append_('Files', {
-    id: id_(),
+    id: recordId_('Files'),
     requestId: id_(),
     productId: 'STORE',
     kind: 'PRODUK',
@@ -278,20 +278,27 @@ function backup_(user, progress) {
     'BACKUP-' + now_().replace(/[:.]/g, '-')
   );
   const log = append_('BackupLog', {
-    id: id_(),
+    id: recordId_('BackupLog'),
     createdAt: now_(),
     folderId: destination.getId(),
     status: 'STARTED'
   });
-  const copy = DriveApp.getFileById(database_().getId())
-    .makeCopy('DATABASE', destination);
+  SpreadsheetApp.flush();
+  const mainId = database_().getId();
+  const logId = database_('BackupLog').getId();
+  const copy = DriveApp.getFileById(mainId).makeCopy('DATABASE', destination);
+  const logCopy = logId !== mainId ? DriveApp.getFileById(logId).makeCopy('TRANSLOG', destination) : null;
   const manifest = {
-    version: 1,
+    version: logCopy ? 2 : 1,
     createdAt: now_(),
     databaseId: copy.getId(),
     files: [],
     folders: {}
   };
+  if (logCopy) {
+    manifest.logDatabaseId = logCopy.getId();
+    manifest.counters = exportDatabaseCounters_(mainId);
+  }
   progress(15);
   // Hitung daftar berkas sebelum menyalin agar persentase berdasarkan pekerjaan nyata.
   const kinds = ['PRODUK', 'INVOICE', 'STRUK', 'TANDATERIMA'];

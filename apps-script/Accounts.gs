@@ -107,7 +107,7 @@ function sendPasswordReset_(user, channel) {
   }
   const token = token_();
   const reset = append_('PasswordResets', {
-    id: id_(), userId: user.id, tokenHash: digest_(token), channel: channel,
+    id: recordId_('PasswordResets'), userId: user.id, tokenHash: digest_(token), channel: channel,
     createdAt: now_(), expiresAt: new Date(Date.now() + 15 * 60000).toISOString(),
     usedAt: '', version: Number(user.version)
   });
@@ -228,7 +228,7 @@ function registerCustomer_(data) {
     throw new Error('Email sudah terdaftar. Gunakan Login atau Lupa Password jika ini akun Anda.');
   }
   const user = append_('Users', Object.assign({}, contact, {
-    id: id_(), username: username, name: name, role: 'Konsumen', active: true,
+    id: recordId_('Users'), username: username, name: name, role: 'Konsumen', active: true,
     mustChangePassword: false, version: 1, updatedAt: now_(),
     registrationId: registrationId, passwordHash: bcrypt_().hashSync(password, 12)
   }));
