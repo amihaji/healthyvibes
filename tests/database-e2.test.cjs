@@ -22,19 +22,11 @@ function fixture(rowsByName = {}) {
     Utilities: { getUuid: () => 'legacy-uuid', formatDate: () => '10/12/2026' },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: key => props.get(key) ?? null,
-<<<<<<< HEAD
-      getProperties: () => Object.fromEntries(props),
-      setProperty: (key, value) => { props.set(key, value); }
-    }) },
-    LockService: { getScriptLock: () => ({
-      tryLock: () => { if (held) return false; held = true; stats.lock++; return true; },
-=======
       setProperties: values => Object.entries(values).forEach(([k,v])=>props.set(k,v)), getProperties: () => Object.fromEntries(props), deleteProperty: key => props.delete(key),
       setProperty: (key, value) => { props.set(key, value); }
     }) },
     LockService: { getScriptLock: () => ({
       hasLock: () => held, tryLock: () => { if (held) return false; held = true; stats.lock++; return true; },
->>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
       releaseLock: () => { held = false; }
     }) },
     SpreadsheetApp: {
@@ -42,11 +34,7 @@ function fixture(rowsByName = {}) {
       openById: key => { stats.open++; assert.ok(books.has(key), key); return books.get(key); },
       flush() {}
     },
-<<<<<<< HEAD
-    DriveApp: {
-=======
     DriveApp: { createFolder: label => folder(id(),label),
->>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
       getFileById: key => { assert.ok(files.has(key), key); return files.get(key); },
       getFolderById: key => { assert.ok(folders.has(key), key); return folders.get(key); }
     }
@@ -71,11 +59,7 @@ function fixture(rowsByName = {}) {
     const rows = structuredClone(values);
     const result = {
       rows, getName: () => name, getLastRow: () => rows.length,
-<<<<<<< HEAD
-      getLastColumn: () => rows[0]?.length ?? 0, getMaxColumns: () => 100,
-=======
       getLastColumn: () => rows[0]?.length ?? 0, getMaxColumns: () => 100, getMaxRows: () => 1000, setFrozenRows() {}, deleteRows(first,count){rows.splice(first-1,count);},
->>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
       copyTo(target) { return sheet(target, 'Copy of ' + name, rows); },
       setName(label) { book.sheets.delete(name); name = label; book.sheets.set(name, result); return result; },
       getRange(row, column, count, width) {
@@ -100,11 +84,7 @@ function fixture(rowsByName = {}) {
   }
   function book(key, name, contents, parent) {
     const result = {
-<<<<<<< HEAD
-      sheets: new Map(), getId: () => key, getUrl: () => 'mock:' + key,
-=======
       insertSheet: label => sheet(result,label,[]), sheets: new Map(), getId: () => key, getUrl: () => 'mock:' + key,
->>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
       getSheetByName: label => result.sheets.get(label), getSheets: () => [...result.sheets.values()],
       getSpreadsheetTimeZone: () => 'Asia/Makassar', getSpreadsheetLocale: () => 'id_ID',
       setSpreadsheetTimeZone() {}, setSpreadsheetLocale() {},
@@ -304,8 +284,6 @@ test('Backup yang gagal menyalin dbTranslog tidak dipublikasikan sebagai selesai
   assert.equal(records[0].status, 'STARTED');
   assert.equal(f.context.listBackups_({}).total, 0);
 });
-<<<<<<< HEAD
-=======
 
 function freshFixture() {
   const f=fixture(), c=f.context;
@@ -488,4 +466,3 @@ test('Keranjang ke checkout E2, harga server, retry lintas request dan stok habi
   assert.throws(checkout,/mencukupi/);
   c.checkFreshE2();
 });
->>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
