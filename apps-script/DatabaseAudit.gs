@@ -3,14 +3,13 @@
 function auditHealthyVibesE2() {
   requireSetupAccess_();
   return withLock_(function () {
-    const db = database_();
     const result = Object.keys(HV_SCHEMA).map(function (name) {
-      const sheet = db.getSheetByName(name);
+      const sheet = databaseSheet_(name);
       const expected = HV_SCHEMA[name];
       if (!sheet || !sheet.getLastRow()) return { table: name, missing: true };
       const actual = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
       const count = sheet.getLastRow() - 1;
-      const key = name === 'Settings' ? 'key' : 'id';
+      const key = name === 'Settings' && !expected.includes('id') ? 'key' : 'id';
       const col = actual.indexOf(key);
       const ids = col >= 0 && count ? sheet.getRange(2, col + 1, count, 1).getValues().map(function (r) { return String(r[0]); }) : [];
       const nonempty = ids.filter(Boolean);

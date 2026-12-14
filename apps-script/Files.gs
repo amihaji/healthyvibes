@@ -1,6 +1,6 @@
 // Izin Drive tetap privat. Berkas hanya dilepas setelah pemeriksaan akses backend.
 function folder_(kind) {
-  const id = PropertiesService.getScriptProperties().getProperty('FOLDER_' + kind);
+  const id = fresh_() ? databaseLayout_().folders[kind] : PropertiesService.getScriptProperties().getProperty('FOLDER_' + kind);
   if (!id) {
     throw new Error('Folder ' + kind + ' belum dipasang.');
   }
@@ -117,7 +117,7 @@ function upload_(user, data, customer) {
   file.setDescription(marker);
   file.setName(fileName);
   append_('Files', {
-    id: id_(),
+    id: recordId_('Files'),
     requestId: requestId,
     orderId: order ? order.id : '',
     productId: product ? product.id : '',
@@ -126,7 +126,7 @@ function upload_(user, data, customer) {
     mimeType: data.mimeType,
     size: blob.getBytes().length,
     createdAt: now_(),
-    uploadedBy: user ? user.id : 'CUSTOMER'
+    uploadedBy: user ? user.id : fresh_() && customer ? customer.id : 'CUSTOMER'
   });
   if (product) {
     patch_('Products', product, { photoFileId: file.getId(), updatedAt: now_() });
@@ -239,7 +239,7 @@ function uploadStoreAsset_(user, data) {
   const blob = imageBlob_(data);
   const file = folder_('PRODUK').createFile(blob);
   append_('Files', {
-    id: id_(),
+    id: recordId_('Files'),
     requestId: id_(),
     productId: 'STORE',
     kind: 'PRODUK',
@@ -278,20 +278,28 @@ function backup_(user, progress) {
     'BACKUP-' + now_().replace(/[:.]/g, '-')
   );
   const log = append_('BackupLog', {
-    id: id_(),
+    id: recordId_('BackupLog'),
     createdAt: now_(),
     folderId: destination.getId(),
     status: 'STARTED'
   });
-  const copy = DriveApp.getFileById(database_().getId())
-    .makeCopy('DATABASE', destination);
+  SpreadsheetApp.flush();
+  const mainId = database_().getId();
+  const logId = database_('BackupLog').getId();
+  const copy = DriveApp.getFileById(mainId).makeCopy('DATABASE', destination);
+  const logCopy = logId !== mainId ? DriveApp.getFileById(logId).makeCopy('TRANSLOG', destination) : null;
   const manifest = {
-    version: 1,
+    version: logCopy ? 2 : 1,
     createdAt: now_(),
     databaseId: copy.getId(),
     files: [],
     folders: {}
   };
+  if (logCopy) {
+    manifest.fresh = fresh_();
+    manifest.logDatabaseId = logCopy.getId();
+    manifest.counters = exportDatabaseCounters_(mainId);
+  }
   progress(15);
   // Hitung daftar berkas sebelum menyalin agar persentase berdasarkan pekerjaan nyata.
   const kinds = ['PRODUK', 'INVOICE', 'STRUK', 'TANDATERIMA'];
@@ -319,7 +327,7 @@ function backup_(user, progress) {
   });
   progress(95);
   destination.createFile('manifest.json', JSON.stringify(manifest), 'application/json');
-  patch_('BackupLog', log, { databaseFileId: copy.getId(), status: 'COMPLETED' });
+  patch_('BackupLog', log, { logFileId: logCopy ? logCopy.getId() : '', databaseFileId: copy.getId(), status: 'COMPLETED' });
   audit_(user, 'BACKUP', log.id, 'Salinan privat; bukan restore otomatis.');
   return { folderUrl: 'https://drive.google.com/drive/folders/' + destination.getId(),
     folderName: destination.getName(), completedAt: now_() };

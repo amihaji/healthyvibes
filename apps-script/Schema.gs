@@ -90,7 +90,7 @@ const HV_DEFAULTS = {
 // Pilih nama tanpa akhiran _ pada daftar fungsi editor Apps Script.
 function installHealthyVibes() {
   requireSetupAccess_();
-  const result = installHealthyVibes_();
+  const result = installHealthyVibes_('fresh');
   console.info('Database: ' + result.databaseUrl);
   console.info('Folder Drive: ' + result.driveUrl);
   return result;
@@ -167,7 +167,10 @@ function removeShippingConfirmation_(db) {
  * Implementasi internal installer; jalankan melalui installHealthyVibes.
  * Install ulang memakai ID tersimpan; hanya konfirmasi ongkir usang yang dibersihkan.
  */
-function installHealthyVibes_() {
+function installHealthyVibes_(mode) {
+  if (mode === 'fresh') return installFreshE2();
+  // Dukungan internal untuk pengujian kompatibilitas E1 saja.
+  if (databaseLayout_().logId) throw new Error('Gunakan installFreshE2.');
   return withLock_(function () {
     const props = PropertiesService.getScriptProperties();
     let rootId = props.getProperty('ROOT_FOLDER_ID');
@@ -204,7 +207,13 @@ function installHealthyVibes_() {
       DriveApp.getFileById(dbId).moveTo(root);
     }
 
-    const db = SpreadsheetApp.openById(dbId);
+    const layout = databaseLayout_();
+    const db = SpreadsheetApp.openById(layout.mainId || dbId);
+    const logs = layout.logId ? SpreadsheetApp.openById(layout.logId) : db;
+    if (logs !== db) {
+      logs.setSpreadsheetTimeZone('Asia/Makassar');
+      logs.setSpreadsheetLocale('id_ID');
+    }
     db.setSpreadsheetTimeZone('Asia/Makassar');
     db.setSpreadsheetLocale('id_ID');
     removeShippingConfirmation_(db);
@@ -217,10 +226,11 @@ function installHealthyVibes_() {
 
     Object.keys(HV_SCHEMA).forEach(function (name) {
       const headers = HV_SCHEMA[name];
-      let sheet = db.getSheetByName(name);
+      const book = HV_LOG_TABLES.includes(name) ? logs : db;
+      let sheet = book.getSheetByName(name);
 
       if (!sheet) {
-        sheet = db.insertSheet(name);
+        sheet = book.insertSheet(name);
       }
 
       if (sheet.getMaxColumns() < headers.length) {
@@ -285,7 +295,8 @@ function removeLegacyOrderAccessColumn_(db) {
 function removeLegacyOrders() {
   requireSetupAccess_();
   const result = withLock_(function () {
-    const result = removeLegacyOrders_(database_());
+    if (fresh_()) throw new Error("Pembersihan legacy dinonaktifkan pada E2.");
+    const result = removeLegacyOrders_(database_(), database_('AuditLog'));
     SpreadsheetApp.flush();
     return result;
   });
@@ -295,11 +306,14 @@ function removeLegacyOrders() {
   return result;
 }
 
-function removeLegacyOrders_(db) {
+function removeLegacyOrders_(db, logDb) {
+  const findSheet = function (name) {
+    return (logDb && HV_LOG_TABLES.includes(name) ? logDb : db).getSheetByName(name);
+  };
   // Baca nama kolom asli agar aman sebelum/sesudah migrasi akun dan kunci.
   const tables = {};
   Object.keys(HV_SCHEMA).forEach(function (name) {
-    const sheet = db.getSheetByName(name);
+    const sheet = findSheet(name);
     if (!sheet || !sheet.getLastRow()) { tables[name] = []; return; }
     const values = sheet.getRange(1, 1, sheet.getLastRow(), sheet.getLastColumn()).getValues();
     const headers = values[0];
@@ -347,12 +361,14 @@ function removeLegacyOrders_(db) {
   });
   related.forEach(function (name) {
     selected[name].sort(function (a, b) { return b._row - a._row; }).forEach(function (row) {
-      db.getSheetByName(name).deleteRow(row._row);
+      forgetRows_(name);
+      findSheet(name).deleteRow(row._row);
       result.relatedRows += 1;
     });
   });
   // Induk dihapus terakhir agar pengulangan dapat melanjutkan pembersihan terputus.
   legacy.sort(function (a, b) { return b._row - a._row; }).forEach(function (row) {
+    forgetRows_('Orders');
     db.getSheetByName('Orders').deleteRow(row._row);
   });
   result.columns = removeLegacyOrderAccessColumn_(db);

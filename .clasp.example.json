@@ -1,5 +1,9 @@
 {
+<<<<<<< HEAD
   "scriptId": "ISI_SCRIPT_ID_PROJECT_STAGING",
+=======
+  "scriptId": "ISI_SCRIPT_ID_PROJECT_ANDA",
+>>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
   "rootDir": "apps-script",
   "scriptExtensions": [
     ".gs"

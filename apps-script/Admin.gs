@@ -20,7 +20,7 @@ function saveMaster_(user, data) {
   requireMenu_(user, table, true);
   const input = data.record || {};
   const old = rows_(table).find(function (row) { return row.id === input.id; });
-  const record = Object.assign({}, old || {}, { id: old ? old.id : id_() });
+  const record = Object.assign({}, old || {}, { id: old ? old.id : recordId_(table) });
   const active = input.active !== false;
   record.active = active;
   record.updatedAt = now_();
@@ -100,7 +100,7 @@ function saveMaster_(user, data) {
     if (duplicate) {
       throw new Error('Gunakan edit pada stok/kuota yang sudah ada.');
     }
-    if (record.capacity < usedCapacity_(record.id, rows_('Orders'))) {
+    if (record.capacity < usedCapacity_(record.id, rows_('Orders'),table==='ReadyStock'?'DIRECT':'PREORDER')) {
       throw new Error('Kapasitas tidak boleh di bawah jumlah yang telah ditahan/terpakai.');
     }
   }
@@ -187,7 +187,7 @@ function saveMaster_(user, data) {
 
   if (['Categories', 'Products'].includes(table)) {
     const categories = rows_('Categories');
-    const scope = PropertiesService.getScriptProperties().getProperty('DATABASE_ID');
+    const scope = fresh_() ? databaseLayout_().mainId : PropertiesService.getScriptProperties().getProperty('DATABASE_ID');
     if (!scope) { throw new Error('Database belum dipasang.'); }
     const category = table === 'Categories' ? record :
       categories.find(function (row) { return row.id === record.categoryId; });
@@ -247,9 +247,14 @@ function deleteMaster_(user, data) {
   if (table === 'ServiceAreas') { inUse = referenced('Orders', 'areaId'); }
   if (table === 'Users') { inUse = referenced('Orders', 'customerId'); }
   if (['ReadyStock', 'PreorderCapacity'].includes(table)) {
-    inUse = referenced('StockLedger', 'poolId') || rows_('Orders').some(function (order) {
+    inUse = rows_('StockLedger').some(row=>row.poolId===record.id && (!row.poolTable || row.poolTable===table)) || rows_('Orders').some(function (order) {
+      if (order.type && order.type !== (table==='ReadyStock'?'DIRECT':'PREORDER')) return false;
       return JSON.parse(order.snapshotJson).items.some(function (item) { return item.poolId === record.id; });
     });
+  }
+  if (fresh_()) {
+    if (table === 'Products') inUse = inUse || referenced('Files','productId');
+    if (table === 'Users') inUse = inUse || [['Sessions','userId'],['PasswordResets','userId'],['Payments','verifiedBy'],['Refunds','completedBy'],['Files','uploadedBy']].some(pair=>referenced(pair[0],pair[1]));
   }
   if (inUse) {
     throw new Error('Record masih dipakai oleh produk, stok, atau pesanan. Hapus relasi master yang tidak dipakai dahulu, atau gunakan Edit untuk menonaktifkan data.');
@@ -268,7 +273,8 @@ function deleteMaster_(user, data) {
     });
   }
   // Nomor baris dibaca ulang di bawah lock API, bukan dipercaya dari browser.
-  const sheet = database_().getSheetByName(table);
+  const sheet = databaseSheet_(table);
+  forgetRows_(table);
   sheet.deleteRow(record._row);
   audit_(user, 'DELETE_' + table, record.id, 'Baris master dihapus.');
   return { id: record.id, deleted: true };
@@ -359,14 +365,14 @@ function adminData_(user, data) {
   if (page === 'ReadyStock') {
     const orders = rows_('Orders');
     result.tables.ReadyStock.forEach(function (stock) {
-      stock.remaining = Math.max(0, Number(stock.capacity) - usedCapacity_(stock.id, orders));
+      stock.remaining = Math.max(0, Number(stock.capacity) - usedCapacity_(stock.id, orders,page==='ReadyStock'?'DIRECT':'PREORDER'));
     });
   }
   // Kuota preorder memakai reservasi yang sama dengan katalog dan ReadyStock.
   if (page === 'PreorderCapacity') {
     const orders = rows_('Orders');
     result.tables.PreorderCapacity.forEach(function (stock) {
-      stock.remaining = Math.max(0, Number(stock.capacity) - usedCapacity_(stock.id, orders));
+      stock.remaining = Math.max(0, Number(stock.capacity) - usedCapacity_(stock.id, orders,page==='ReadyStock'?'DIRECT':'PREORDER'));
     });
   }
   if (page === 'Pengaturan') {
@@ -520,7 +526,7 @@ function saveShipping_(user, data) {
   const old = rows_('Shipping').find(function (row) { return row.orderId === order.id; });
   const amounts = orderAmounts_(order);
   const record = {
-    id: old ? old.id : id_(),
+    id: old ? old.id : recordId_('Shipping'),
     orderId: order.id,
     provider: amounts.shippingIncluded ? amounts.shippingProvider : old ? old.provider : 'Pengiriman pesanan lama',
     fee: amounts.shippingIncluded ? amounts.shippingFee : old ? old.fee : 0,

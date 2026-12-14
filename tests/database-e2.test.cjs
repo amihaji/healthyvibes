@@ -22,11 +22,19 @@ function fixture(rowsByName = {}) {
     Utilities: { getUuid: () => 'legacy-uuid', formatDate: () => '10/12/2026' },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: key => props.get(key) ?? null,
+<<<<<<< HEAD
       getProperties: () => Object.fromEntries(props),
       setProperty: (key, value) => { props.set(key, value); }
     }) },
     LockService: { getScriptLock: () => ({
       tryLock: () => { if (held) return false; held = true; stats.lock++; return true; },
+=======
+      setProperties: values => Object.entries(values).forEach(([k,v])=>props.set(k,v)), getProperties: () => Object.fromEntries(props), deleteProperty: key => props.delete(key),
+      setProperty: (key, value) => { props.set(key, value); }
+    }) },
+    LockService: { getScriptLock: () => ({
+      hasLock: () => held, tryLock: () => { if (held) return false; held = true; stats.lock++; return true; },
+>>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
       releaseLock: () => { held = false; }
     }) },
     SpreadsheetApp: {
@@ -34,7 +42,11 @@ function fixture(rowsByName = {}) {
       openById: key => { stats.open++; assert.ok(books.has(key), key); return books.get(key); },
       flush() {}
     },
+<<<<<<< HEAD
     DriveApp: {
+=======
+    DriveApp: { createFolder: label => folder(id(),label),
+>>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
       getFileById: key => { assert.ok(files.has(key), key); return files.get(key); },
       getFolderById: key => { assert.ok(folders.has(key), key); return folders.get(key); }
     }
@@ -59,7 +71,11 @@ function fixture(rowsByName = {}) {
     const rows = structuredClone(values);
     const result = {
       rows, getName: () => name, getLastRow: () => rows.length,
+<<<<<<< HEAD
       getLastColumn: () => rows[0]?.length ?? 0, getMaxColumns: () => 100,
+=======
+      getLastColumn: () => rows[0]?.length ?? 0, getMaxColumns: () => 100, getMaxRows: () => 1000, setFrozenRows() {}, deleteRows(first,count){rows.splice(first-1,count);},
+>>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
       copyTo(target) { return sheet(target, 'Copy of ' + name, rows); },
       setName(label) { book.sheets.delete(name); name = label; book.sheets.set(name, result); return result; },
       getRange(row, column, count, width) {
@@ -84,7 +100,11 @@ function fixture(rowsByName = {}) {
   }
   function book(key, name, contents, parent) {
     const result = {
+<<<<<<< HEAD
       sheets: new Map(), getId: () => key, getUrl: () => 'mock:' + key,
+=======
+      insertSheet: label => sheet(result,label,[]), sheets: new Map(), getId: () => key, getUrl: () => 'mock:' + key,
+>>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039
       getSheetByName: label => result.sheets.get(label), getSheets: () => [...result.sheets.values()],
       getSpreadsheetTimeZone: () => 'Asia/Makassar', getSpreadsheetLocale: () => 'id_ID',
       setSpreadsheetTimeZone() {}, setSpreadsheetLocale() {},
@@ -284,3 +304,188 @@ test('Backup yang gagal menyalin dbTranslog tidak dipublikasikan sebagai selesai
   assert.equal(records[0].status, 'STARTED');
   assert.equal(f.context.listBackups_({}).total, 0);
 });
+<<<<<<< HEAD
+=======
+
+function freshFixture() {
+  const f=fixture(), c=f.context;
+  for (const file of ['Fresh','Orders','Auth','Api','Admin','DatabaseAudit','Rules']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../apps-script/'+file+'.gs'),'utf8'),c,{filename:file});
+  }
+  const cache=new Map();
+  c.CacheService={getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v)})};
+  c.Utilities.getUuid=()=>require('node:crypto').randomUUID();
+  c.Utilities.newBlob=value=>({getBytes:()=>Buffer.from(value)});
+  c.bcrypt_=()=>({hashSync:v=>'mock:'+v,compareSync:(v,h)=>h==='mock:'+v});
+  f.props.set('SECURITY_KEY','a'.repeat(64));
+  f.props.set('FONNTE_TOKEN','mock');
+  f.props.set('INITIAL_ADMIN_USERNAME','mockadmin');
+  f.props.set('INITIAL_ADMIN_PASSWORD',c.Utilities.getUuid());
+  return f;
+}
+
+test('Fresh 21+2, default, admin, ID teks, isolasi sumber dan rollback',()=>{
+  const f=freshFixture(),c=f.context;
+  const before=JSON.stringify(f.staging.getSheetByName('Users').rows);
+  c.installFreshE2();
+  const layout=JSON.parse(f.props.get('HV_DATABASE_LAYOUT'));
+  assert.equal(f.books.get(layout.mainId).sheets.size,21);
+  assert.equal(f.books.get(layout.logId).sheets.size,2);
+  assert.equal(f.props.has('INITIAL_ADMIN_PASSWORD'),false);
+  c.withLock_(()=>{
+    assert.equal(c.rows_('Users')[0].id,'100001');
+    assert.equal(c.rows_('Users')[0].mustChangePassword,true);
+    assert.equal(c.settings_().ordersEnabled,'false');
+    assert.equal(c.rows_('Settings')[0].id,'100001');
+    assert.equal(c.rows_('AuditLog')[0].id,'100001');
+  });
+  c.installFreshE2();
+  assert.equal(f.books.size,3);
+  assert.throws(()=>c.rollbackFreshE2(),/CONFIRM/);
+  f.props.set('CONFIRM_ROLLBACK','ROLLBACK E2');
+  c.rollbackFreshE2();
+  assert.equal(f.props.has('HV_DATABASE_LAYOUT'),false);
+  assert.equal(f.props.get('DATABASE_ID'),'staging');
+  assert.equal(JSON.stringify(f.staging.getSheetByName('Users').rows),before);
+});
+test('Kegagalan validasi tidak mengganti database lama',()=>{
+  const f=freshFixture();
+  f.context.validateFresh_=()=>{throw Error('simulasi gagal')};
+  assert.throws(()=>f.context.installFreshE2(),/simulasi gagal/);
+  assert.equal(f.props.has('HV_DATABASE_LAYOUT'),false);
+  assert.equal(f.props.get('DATABASE_ID'),'staging');
+});
+test('Cache lintas operasi, invalidasi tulis, cegah ID duplikat dan perubahan ID',()=>{
+  const f=freshFixture(),c=f.context;
+  c.installFreshE2();
+  c.withLock_(()=>{
+    const row=c.append_('Categories',{name:'A'});
+    assert.throws(()=>c.append_('Categories',row),/dialokasikan/);
+    assert.throws(()=>c.patch_('Categories',row,{id:'100002'}),/ID/);
+    c.rows_('Categories');
+  });
+  const reads=f.stats.bodyRead;
+  c.withLock_(()=>{
+    const row=c.rows_('Categories')[0];
+    assert.equal(f.stats.bodyRead,reads);
+    c.patch_('Categories',row,{name:'B'});
+  });
+  c.withLock_(()=>assert.equal(c.rows_('Categories')[0].name,'B'));
+});
+test('Checkout terputus, retry batch, kode HV dan FK fisik, pengiriman, audit relasi',()=>{
+  const f=freshFixture(),c=f.context;
+  c.installFreshE2();
+  c.withLock_(()=>{
+    const cat=c.append_('Categories',{name:'A'});
+    const items=['DR001','SN013'].map(code=>{
+      const product=c.append_('Products',{code,categoryId:cat.id});
+      const pool=c.append_('ReadyStock',{productId:product.id,capacity:5});
+      return {productId:product.id,poolId:pool.id,quantity:1,unitPrice:5000};
+    });
+    const order=c.append_('Orders',{id:'HV-141226-0001',customerId:'100001',total:12000,type:'DIRECT',transactionState:'PREPARING',
+      snapshotJson:JSON.stringify({items,shipping:{provider:'mock',fee:2000}})});
+    const batch=c.batchAppend_;
+    c.batchAppend_=(name,list)=>{if(name==='StockLedger')throw Error('putus');return batch(name,list)};
+    assert.throws(()=>c.finishOrder_(order),/putus/);
+    c.batchAppend_=batch;
+    c.recoverOrders_();c.recoverOrders_();
+    assert.equal(c.rows_('OrderItems').length,2);
+    assert.equal(c.rows_('StockLedger').length,2);
+    assert.equal(c.rows_('Shipping')[0].id,'100001');
+    assert.equal(c.rows_('Shipping')[0].orderId,order.id);
+    assert.equal(c.databaseSheet_('OrderItems').rows[1][1],'100001');
+    assert.equal(c.rows_('Orders')[0].transactionState,'COMMITTED');
+    assert.equal(c.rows_('Products')[1].code,'SN013');
+    const admin=c.rows_('Users')[0];
+    for(let i=0;i<2;i++) c.verifyPayment_(admin,{orderId:order.id,amount:12000,reference:'mock-1'});
+    assert.equal(c.rows_('Payments').length,1);
+    assert.equal(c.rows_('Orders')[0].paymentStatus,'PAID');
+    assert.ok(c.adminData_(admin,{page:'Dashboard'}).kpi);
+    c.validateFresh_();
+    c.databaseSheet_('Products').rows[1][1]='999999';
+    assert.throws(()=>c.validateFresh_(),/Relasi/);
+  });
+});
+test('Backup dan restore fresh tidak mengubah layout aktif',()=>{
+  const f=freshFixture(),c=f.context;
+  c.installFreshE2();
+  const layout=f.props.get('HV_DATABASE_LAYOUT');
+  c.withLock_(()=>{
+    c.backup_({id:'100001'});
+    const row=c.rows_('BackupLog')[0];
+    assert.ok(row.logFileId);
+    c.restoreStaging_({id:'100001'},{folderId:row.folderId,confirmation:'RESTORE KE STAGING'});
+  });
+  assert.equal(f.props.get('HV_DATABASE_LAYOUT'),layout);
+});
+test('Arsip hanya memangkas audit lama setelah verifikasi dan tidak mengulang ID',()=>{
+  const f=freshFixture(),c=f.context;
+  c.installFreshE2();
+  c.withLock_(()=>{c.databaseSheet_('AuditLog').rows[1][1]='2020-01-01'});
+  assert.equal(c.archiveAuditE2(),1);
+  c.withLock_(()=>assert.equal(c.rows_('AuditLog')[0].id,'100002'));
+});
+test('ID pool yang sama pada stok langsung dan preorder tetap terpisah',()=>{
+  const c=freshFixture().context;
+  const orders=['DIRECT','PREORDER'].map((type,i)=>({type,transactionState:'COMMITTED',snapshotJson:JSON.stringify({items:[{poolId:'100001',quantity:i+1}]})}));
+  assert.equal(c.usedCapacity_('100001',orders,'DIRECT'),1);
+  assert.equal(c.usedCapacity_('100001',orders,'PREORDER'),2);
+});
+test('Counter hilang menghentikan alokasi dan tidak dimulai ulang',()=>{
+  const f=freshFixture(), c=f.context;
+  c.installFreshE2();
+  f.props.delete('HV_SEQ_'+JSON.parse(f.props.get('HV_DATABASE_LAYOUT')).mainId+'_Products');
+  assert.throws(()=>c.withLock_(()=>c.recordId_('Products')),/Counter hilang/);
+});
+test('Pindah kategori mempertahankan kode DR001, ID, dan sesi tetap memakai hash',()=>{
+  const f=freshFixture(),c=f.context;
+  const password=f.props.get('INITIAL_ADMIN_PASSWORD');
+  c.installFreshE2();
+  c.token_=()=>c.Utilities.getUuid();
+  c.digest_=s=>require('node:crypto').createHash('sha256').update(s).digest('hex');
+  c.withLock_(()=>{
+    const login=c.login_({username:'mockadmin',password});
+    const session=c.rows_('Sessions')[0];
+    assert.equal(session.tokenHash,c.digest_(login.token));
+    assert.notEqual(login.token,session.id);
+    const admin=c.rows_('Users')[0];
+    const save=(table,record)=>c.saveMaster_(admin,{table,record});
+    const a=save('Categories',{name:'Minuman',productPrefix:'DR'});
+    const b=save('Categories',{name:'Snack',productPrefix:'SN'});
+    const product=save('Products',{name:'A',price:100,categoryId:a.id});
+    assert.equal(product.code,'DR001');
+    const changed=save('Products',{...product,categoryId:b.id});
+    assert.equal(changed.id,product.id);
+    assert.equal(changed.code,'DR001');
+    c.validateFresh_();
+  });
+});
+test('Keranjang ke checkout E2, harga server, retry lintas request dan stok habis',()=>{
+  const f=freshFixture(),c=f.context;
+  c.installFreshE2();
+  c.clock_=()=>({date:'2026-12-14',tomorrow:'2026-12-15',minutes:480});
+  c.digest_=s=>require('node:crypto').createHash('sha256').update(s).digest('hex');
+  let data;
+  c.withLock_(()=>{
+    c.setSetting_('ordersEnabled','true');
+    c.setSetting_('preparationMinutes','15');
+    c.setSetting_('intervalMinutes','30');
+    c.setSetting_('discountRounding','NEAREST');
+    c.append_('ServiceHours',{weekday:1,opens:'08:00',closes:'12:00',active:true});
+    c.append_('Users',{username:'dummyuser',role:'Konsumen',active:true});
+    const cat=c.append_('Categories',{name:'Minum',active:true});
+    const product=c.append_('Products',{code:'DR001',categoryId:cat.id,name:'Mock',price:10000,active:true});
+    c.append_('ReadyStock',{productId:product.id,capacity:2});
+    data={type:'DIRECT',receipt:'PICKUP',date:'2026-12-14',time:'09:00',name:'Mock',phone:'0000000000',
+      paymentMethod:'PICKUP_CASH',items:[{productId:product.id,quantity:2,unitPrice:1}],requestId:'mock',acceptPolicy:true};
+  });
+  const checkout=()=>c.withLock_(()=>c.createOrder_(data,c.rows_('Users')[1]));
+  const one=checkout();
+  assert.equal(one.total,20000);
+  assert.equal(one.id,'HV-141226-0001');
+  assert.equal(checkout().id,one.id);
+  data.requestId='mock2';
+  assert.throws(checkout,/mencukupi/);
+  c.checkFreshE2();
+});
+>>>>>>> 9765b390fea350a2c3af98ea25da723c5a942039

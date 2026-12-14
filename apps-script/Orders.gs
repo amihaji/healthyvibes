@@ -36,7 +36,7 @@ function quote_(data) {
     seen[product.id] = true;
     const quantity = integer_(input.quantity, 'Jumlah', 1, 100);
     const pool = pool_(product.id, data.type, data.date);
-    if (Number(pool.capacity) - usedCapacity_(pool.id, orders) < quantity) {
+    if (Number(pool.capacity) - usedCapacity_(pool.id, orders, data.type) < quantity) {
       throw new Error('Ketersediaan ' + product.name + ' tidak mencukupi.');
     }
     const discount = discounts.find(function (row) {
@@ -84,7 +84,25 @@ function quote_(data) {
 // Menyelesaikan tulisan anak yang terputus tanpa membuat reservasi kedua.
 function finishOrder_(order) {
   const snapshot = JSON.parse(order.snapshotJson);
-  snapshot.items.forEach(function (item, index) {
+  if (fresh_()) {
+    const itemKeys = new Set(rows_('OrderItems').map(r=>r.lineKey));
+    const ledgerKeys = new Set(rows_('StockLedger').map(r=>r.lineKey));
+    const items = [], ledger = [];
+    snapshot.items.forEach((item,i)=>{
+      const lineKey = order.id + ':' + i;
+      if (!itemKeys.has(lineKey)) items.push(Object.assign({},item,{
+        lineKey, orderId:order.id, subtotal:item.quantity*item.unitPrice
+      }));
+      if (!ledgerKeys.has(lineKey)) ledger.push({
+        lineKey, orderId:order.id, productId:item.productId,
+        poolId:item.poolId, poolTable:order.type==='PREORDER'?'PreorderCapacity':'ReadyStock', quantity:item.quantity, state:'RESERVED', createdAt:order.createdAt
+      });
+    });
+    allocateIds_('OrderItems',items.length).forEach((id,i)=>{items[i].id=id;});
+    allocateIds_('StockLedger',ledger.length).forEach((id,i)=>{ledger[i].id=id;});
+    batchAppend_('OrderItems',items);
+    batchAppend_('StockLedger',ledger);
+  } else snapshot.items.forEach(function (item, index) {
     const key = order.id + ':' + index;
     if (!rows_('OrderItems').some(function (row) { return row.id === key; })) {
       append_('OrderItems', Object.assign({}, item, {
@@ -108,7 +126,7 @@ function finishOrder_(order) {
   // Pilihan ongkir disimpan dari snapshot; pemulihan tidak mengambil tarif terbaru.
   if (snapshot.shipping && !rows_('Shipping').some(function (row) { return row.orderId === order.id; })) {
     append_('Shipping', {
-      id: order.id + ':shipping', orderId: order.id,
+      id: fresh_() ? recordId_('Shipping') : order.id + ':shipping', orderId: order.id,
       provider: snapshot.shipping.provider, fee: snapshot.shipping.fee,
       courier: '', tracking: '', updatedAt: order.createdAt
     });
@@ -342,7 +360,7 @@ function verifyPayment_(user, data) {
       throw new Error('Referensi pembayaran sudah digunakan.');
     }
     append_('Payments', {
-      id: id_(),
+      id: recordId_('Payments'),
       requestId: reference,
       orderId: order.id,
       amount: amount,
@@ -428,7 +446,7 @@ function saveTestimonial_(user, data) {
   const comment = String(data.comment || '').trim();
   if (comment.length > 1000) { throw new Error('Masukan maksimal 1000 karakter.'); }
   const record = {
-    id: Utilities.getUuid(), orderId: order.id, customerId: user.id,
+    id: recordId_('Testimonials'), orderId: order.id, customerId: user.id,
     rating: rating, aspectsJson: JSON.stringify(aspects), comment: comment,
     createdAt: new Date().toISOString()
   };

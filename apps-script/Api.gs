@@ -105,9 +105,9 @@ function api_(request) {
       return { ok: true, data: readBackupProgress_(request.token, request.data || {}) };
     }
     if (request.action === 'productPhoto') {
-      return { ok: true, data: dispatch_(request) };
+      return { ok: true, data: withDatabaseScope_(function () { return dispatch_(request); }) };
     }
-    return { ok: true, data: withLock_(function () { return dispatch_(request); }) };
+    return { ok: true, data: withLock_(function () { return withDatabaseScope_(function () { return dispatch_(request); }); }) };
   } catch (error) {
     // Detail rahasia atau stack tidak dikirim ke pelanggan.
     return { ok: false, message: String(error.message || 'Operasi gagal.') };
@@ -235,6 +235,7 @@ function catalog_(data) {
   try {
     // Setiap snapshot pesanan dibaca satu kali; aturan reservasi tetap sama.
     orders.forEach(function (order) {
+      if (order.type && order.type !== type) return;
       if (!['PREPARING', 'COMMITTED'].includes(order.transactionState) ||
         (order.fulfillment === 'CANCELLED' && !order.preparedAt)) {
         return;
