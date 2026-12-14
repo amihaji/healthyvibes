@@ -118,7 +118,7 @@ function createFirstAdmin_() {
     const username = username_(props.getProperty('INITIAL_ADMIN_USERNAME'));
     const password = password_(props.getProperty('INITIAL_ADMIN_PASSWORD'));
     append_('Users', {
-      id: id_(),
+      id: recordId_('Users'),
       username: username,
       name: 'Admin Healthy Vibes',
       passwordHash: bcrypt_().hashSync(password, 12),
@@ -189,7 +189,7 @@ function login_(data) {
   const settings = settings_();
   const token = token_();
   append_('Sessions', {
-    id: id_(),
+    id: recordId_('Sessions'),
     tokenHash: digest_(token),
     userId: user.id,
     version: user.version,

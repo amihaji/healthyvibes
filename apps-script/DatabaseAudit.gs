@@ -3,9 +3,8 @@
 function auditHealthyVibesE2() {
   requireSetupAccess_();
   return withLock_(function () {
-    const db = database_();
     const result = Object.keys(HV_SCHEMA).map(function (name) {
-      const sheet = db.getSheetByName(name);
+      const sheet = databaseSheet_(name);
       const expected = HV_SCHEMA[name];
       if (!sheet || !sheet.getLastRow()) return { table: name, missing: true };
       const actual = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];

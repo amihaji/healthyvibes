@@ -1,3 +1,11 @@
+// Manifest lama memuat satu Spreadsheet. Versi 2 menambahkan salinan log.
+function validBackupManifest_(manifest, backup) {
+  return manifest && manifest.databaseId && manifest.databaseId === backup.databaseFileId &&
+    Array.isArray(manifest.files) &&
+    (manifest.version === 1 || (manifest.version === 2 && manifest.logDatabaseId &&
+      manifest.logDatabaseId !== manifest.databaseId));
+}
+
 // Progres privat, terikat token sesi dan ID operasi acak; cache tidak mengubah database.
 function backupProgressKey_(token, data) {
   if (!/^[a-f0-9-]{36}$/i.test(String(data.progressId || '')) || !token) return '';
@@ -34,9 +42,10 @@ function listBackups_(data) {
       const manifests = folder.getFilesByName('manifest.json');
       if (!manifests.hasNext() || folder.isTrashed()) return item;
       const manifest = JSON.parse(manifests.next().getBlob().getDataAsString());
-      if (manifest.version !== 1 || manifest.databaseId !== row.databaseFileId || !Array.isArray(manifest.files)) return item;
+      if (!validBackupManifest_(manifest, row)) return item;
       if (DriveApp.getFileById(manifest.databaseId).isTrashed()) return item;
-      item.fileCount = manifest.files.length + 1;
+      if (manifest.version === 2 && DriveApp.getFileById(manifest.logDatabaseId).isTrashed()) return item;
+      item.fileCount = manifest.files.length + (manifest.version === 2 ? 2 : 1);
       item.available = true;
     } catch (error) { /* Backup tidak dapat diakses: jangan izinkan pemilihan. */ }
     return item;
@@ -60,7 +69,7 @@ function restoreStaging_(user, data, progress) {
     throw new Error('Manifest backup tidak ditemukan.');
   }
   const manifest = JSON.parse(manifests.next().getBlob().getDataAsString());
-  if (manifest.databaseId !== backup.databaseFileId || manifest.version !== 1) {
+  if (!validBackupManifest_(manifest, backup) || !manifest.folders) {
     throw new Error('Manifest backup tidak sesuai.');
   }
   progress(10);
@@ -69,6 +78,8 @@ function restoreStaging_(user, data, progress) {
   ).createFolder('RESTORE-STAGING-' + now_().replace(/[:.]/g, '-'));
   const restored = DriveApp.getFileById(manifest.databaseId)
     .makeCopy('Healthy Vibes - STAGING', destination);
+  const restoredLogs = manifest.version === 2 ? DriveApp.getFileById(manifest.logDatabaseId)
+    .makeCopy('Healthy Vibes - TRANSLOG STAGING', destination) : null;
   progress(20);
   let copiedCount = 0;
   const mappings = {};
@@ -84,6 +95,15 @@ function restoreStaging_(user, data, progress) {
   });
   progress(80);
   const db = SpreadsheetApp.openById(restored.getId());
+  const logDb = restoredLogs ? SpreadsheetApp.openById(restoredLogs.getId()) : db;
+  const history = logDb.getSheetByName('BackupLog');
+  if (history && history.getLastRow() > 1) {
+    const count = history.getLastRow() - 1;
+    const status = history.getRange(2, HV_SCHEMA.BackupLog.indexOf('status') + 1, count, 1);
+    status.setValues(status.getValues().map(function (row) {
+      return [row[0] === 'COMPLETED' ? 'ARCHIVED' : row[0]];
+    }));
+  }
   // Backup lama dibersihkan pada salinan staging, tanpa menyentuh produksi.
   removeShippingConfirmation_(db);
   removeLegacyOrderAccessColumn_(db);
@@ -134,12 +154,20 @@ function restoreStaging_(user, data, progress) {
       .setValues(Array.from({ length: sessions.getLastRow() - 1 }, function () { return [true]; }));
   }
   progress(95);
-  destination.createFile('konfigurasi-staging.json', JSON.stringify({
+  const stagingConfig = {
     DATABASE_ID: restored.getId(),
     ROOT_FOLDER_ID: destination.getId(),
     folders: folders,
     note: 'Rahasia keamanan tidak ada di backup. Pasang hanya pada project staging terpisah.'
-  }), 'application/json');
+  };
+  if (restoredLogs) {
+    stagingConfig.counterProperties = databaseCounterProperties_(restored.getId(), manifest.counters);
+    stagingConfig.HV_DATABASE_LAYOUT = JSON.stringify({
+      mainId: restored.getId(), logId: restoredLogs.getId()
+    });
+  }
+  SpreadsheetApp.flush();
+  destination.createFile('konfigurasi-staging.json', JSON.stringify(stagingConfig), 'application/json');
   audit_(user, 'RESTORE_STAGING', backup.id, 'Produksi tidak diubah.');
   return {
     databaseUrl: db.getUrl(),
