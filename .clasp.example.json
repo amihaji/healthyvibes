@@ -1,0 +1,11 @@
+{
+  "scriptId": "ISI_SCRIPT_ID_PROJECT_STAGING",
+  "rootDir": "apps-script",
+  "scriptExtensions": [
+    ".gs"
+  ],
+  "htmlExtensions": [
+    ".html"
+  ],
+  "skipSubdirectories": true
+}
