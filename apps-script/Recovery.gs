@@ -3,7 +3,7 @@ function validBackupManifest_(manifest, backup) {
   return manifest && manifest.databaseId && manifest.databaseId === backup.databaseFileId &&
     Array.isArray(manifest.files) &&
     (manifest.version === 1 || (manifest.version === 2 && manifest.logDatabaseId &&
-      manifest.logDatabaseId !== manifest.databaseId));
+      (!backup.logFileId || backup.logFileId === manifest.logDatabaseId) && manifest.logDatabaseId !== manifest.databaseId));
 }
 
 // Progres privat, terikat token sesi dan ID operasi acak; cache tidak mengubah database.
@@ -74,7 +74,7 @@ function restoreStaging_(user, data, progress) {
   }
   progress(10);
   const destination = DriveApp.getFolderById(
-    PropertiesService.getScriptProperties().getProperty('ROOT_FOLDER_ID')
+    fresh_() ? databaseLayout_().rootId : PropertiesService.getScriptProperties().getProperty('ROOT_FOLDER_ID')
   ).createFolder('RESTORE-STAGING-' + now_().replace(/[:.]/g, '-'));
   const restored = DriveApp.getFileById(manifest.databaseId)
     .makeCopy('Healthy Vibes - STAGING', destination);
@@ -161,9 +161,12 @@ function restoreStaging_(user, data, progress) {
     note: 'Rahasia keamanan tidak ada di backup. Pasang hanya pada project staging terpisah.'
   };
   if (restoredLogs) {
+    if (manifest.fresh) {
+      ['BACKUP','ARSIP'].forEach(kind=>{ folders[kind] = destination.createFolder(kind).getId(); });
+    }
     stagingConfig.counterProperties = databaseCounterProperties_(restored.getId(), manifest.counters);
     stagingConfig.HV_DATABASE_LAYOUT = JSON.stringify({
-      mainId: restored.getId(), logId: restoredLogs.getId()
+      mainId: restored.getId(), logId: restoredLogs.getId(), fresh: !!manifest.fresh, folders, rootId:destination.getId()
     });
   }
   SpreadsheetApp.flush();

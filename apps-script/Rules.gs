@@ -104,8 +104,9 @@ function rounded_(value, mode) {
 }
 
 // Snapshot Orders adalah sumber reservasi; ledger merupakan jejak mutasi.
-function usedCapacity_(poolId, orders) {
+function usedCapacity_(poolId, orders, type) {
   return orders.reduce(function (sum, order) {
+    if (type && order.type && type !== order.type) return sum;
     if (['PREPARING', 'COMMITTED'].indexOf(order.transactionState) < 0) {
       return sum;
     }

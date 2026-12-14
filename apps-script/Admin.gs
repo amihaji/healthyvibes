@@ -100,7 +100,7 @@ function saveMaster_(user, data) {
     if (duplicate) {
       throw new Error('Gunakan edit pada stok/kuota yang sudah ada.');
     }
-    if (record.capacity < usedCapacity_(record.id, rows_('Orders'))) {
+    if (record.capacity < usedCapacity_(record.id, rows_('Orders'),table==='ReadyStock'?'DIRECT':'PREORDER')) {
       throw new Error('Kapasitas tidak boleh di bawah jumlah yang telah ditahan/terpakai.');
     }
   }
@@ -187,7 +187,7 @@ function saveMaster_(user, data) {
 
   if (['Categories', 'Products'].includes(table)) {
     const categories = rows_('Categories');
-    const scope = PropertiesService.getScriptProperties().getProperty('DATABASE_ID');
+    const scope = fresh_() ? databaseLayout_().mainId : PropertiesService.getScriptProperties().getProperty('DATABASE_ID');
     if (!scope) { throw new Error('Database belum dipasang.'); }
     const category = table === 'Categories' ? record :
       categories.find(function (row) { return row.id === record.categoryId; });
@@ -247,9 +247,14 @@ function deleteMaster_(user, data) {
   if (table === 'ServiceAreas') { inUse = referenced('Orders', 'areaId'); }
   if (table === 'Users') { inUse = referenced('Orders', 'customerId'); }
   if (['ReadyStock', 'PreorderCapacity'].includes(table)) {
-    inUse = referenced('StockLedger', 'poolId') || rows_('Orders').some(function (order) {
+    inUse = rows_('StockLedger').some(row=>row.poolId===record.id && (!row.poolTable || row.poolTable===table)) || rows_('Orders').some(function (order) {
+      if (order.type && order.type !== (table==='ReadyStock'?'DIRECT':'PREORDER')) return false;
       return JSON.parse(order.snapshotJson).items.some(function (item) { return item.poolId === record.id; });
     });
+  }
+  if (fresh_()) {
+    if (table === 'Products') inUse = inUse || referenced('Files','productId');
+    if (table === 'Users') inUse = inUse || [['Sessions','userId'],['PasswordResets','userId'],['Payments','verifiedBy'],['Refunds','completedBy'],['Files','uploadedBy']].some(pair=>referenced(pair[0],pair[1]));
   }
   if (inUse) {
     throw new Error('Record masih dipakai oleh produk, stok, atau pesanan. Hapus relasi master yang tidak dipakai dahulu, atau gunakan Edit untuk menonaktifkan data.');
@@ -360,14 +365,14 @@ function adminData_(user, data) {
   if (page === 'ReadyStock') {
     const orders = rows_('Orders');
     result.tables.ReadyStock.forEach(function (stock) {
-      stock.remaining = Math.max(0, Number(stock.capacity) - usedCapacity_(stock.id, orders));
+      stock.remaining = Math.max(0, Number(stock.capacity) - usedCapacity_(stock.id, orders,page==='ReadyStock'?'DIRECT':'PREORDER'));
     });
   }
   // Kuota preorder memakai reservasi yang sama dengan katalog dan ReadyStock.
   if (page === 'PreorderCapacity') {
     const orders = rows_('Orders');
     result.tables.PreorderCapacity.forEach(function (stock) {
-      stock.remaining = Math.max(0, Number(stock.capacity) - usedCapacity_(stock.id, orders));
+      stock.remaining = Math.max(0, Number(stock.capacity) - usedCapacity_(stock.id, orders,page==='ReadyStock'?'DIRECT':'PREORDER'));
     });
   }
   if (page === 'Pengaturan') {

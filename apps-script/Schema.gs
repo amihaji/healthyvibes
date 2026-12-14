@@ -90,7 +90,7 @@ const HV_DEFAULTS = {
 // Pilih nama tanpa akhiran _ pada daftar fungsi editor Apps Script.
 function installHealthyVibes() {
   requireSetupAccess_();
-  const result = installHealthyVibes_();
+  const result = installHealthyVibes_('fresh');
   console.info('Database: ' + result.databaseUrl);
   console.info('Folder Drive: ' + result.driveUrl);
   return result;
@@ -167,7 +167,10 @@ function removeShippingConfirmation_(db) {
  * Implementasi internal installer; jalankan melalui installHealthyVibes.
  * Install ulang memakai ID tersimpan; hanya konfirmasi ongkir usang yang dibersihkan.
  */
-function installHealthyVibes_() {
+function installHealthyVibes_(mode) {
+  if (mode === 'fresh') return installFreshE2();
+  // Dukungan internal untuk pengujian kompatibilitas E1 saja.
+  if (databaseLayout_().logId) throw new Error('Gunakan installFreshE2.');
   return withLock_(function () {
     const props = PropertiesService.getScriptProperties();
     let rootId = props.getProperty('ROOT_FOLDER_ID');
@@ -292,6 +295,7 @@ function removeLegacyOrderAccessColumn_(db) {
 function removeLegacyOrders() {
   requireSetupAccess_();
   const result = withLock_(function () {
+    if (fresh_()) throw new Error("Pembersihan legacy dinonaktifkan pada E2.");
     const result = removeLegacyOrders_(database_(), database_('AuditLog'));
     SpreadsheetApp.flush();
     return result;

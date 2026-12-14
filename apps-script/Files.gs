@@ -1,6 +1,6 @@
 // Izin Drive tetap privat. Berkas hanya dilepas setelah pemeriksaan akses backend.
 function folder_(kind) {
-  const id = PropertiesService.getScriptProperties().getProperty('FOLDER_' + kind);
+  const id = fresh_() ? databaseLayout_().folders[kind] : PropertiesService.getScriptProperties().getProperty('FOLDER_' + kind);
   if (!id) {
     throw new Error('Folder ' + kind + ' belum dipasang.');
   }
@@ -126,7 +126,7 @@ function upload_(user, data, customer) {
     mimeType: data.mimeType,
     size: blob.getBytes().length,
     createdAt: now_(),
-    uploadedBy: user ? user.id : 'CUSTOMER'
+    uploadedBy: user ? user.id : fresh_() && customer ? customer.id : 'CUSTOMER'
   });
   if (product) {
     patch_('Products', product, { photoFileId: file.getId(), updatedAt: now_() });
@@ -296,6 +296,7 @@ function backup_(user, progress) {
     folders: {}
   };
   if (logCopy) {
+    manifest.fresh = fresh_();
     manifest.logDatabaseId = logCopy.getId();
     manifest.counters = exportDatabaseCounters_(mainId);
   }
@@ -326,7 +327,7 @@ function backup_(user, progress) {
   });
   progress(95);
   destination.createFile('manifest.json', JSON.stringify(manifest), 'application/json');
-  patch_('BackupLog', log, { databaseFileId: copy.getId(), status: 'COMPLETED' });
+  patch_('BackupLog', log, { logFileId: logCopy ? logCopy.getId() : '', databaseFileId: copy.getId(), status: 'COMPLETED' });
   audit_(user, 'BACKUP', log.id, 'Salinan privat; bukan restore otomatis.');
   return { folderUrl: 'https://drive.google.com/drive/folders/' + destination.getId(),
     folderName: destination.getName(), completedAt: now_() };

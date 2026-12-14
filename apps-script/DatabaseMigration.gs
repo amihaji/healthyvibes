@@ -95,6 +95,7 @@ function inspectDatabaseTables_(findSheet, migrating) {
     }
     const count = sheet.getLastRow() - 1;
     tables[name] = { rows: count };
+    const ids = new Set(), unique = new Set();
     keys[name] = new Set();
     references[name] = {};
     const fields = Object.keys(HV_DATABASE_RELATIONS[name] || {});
@@ -106,6 +107,18 @@ function inspectDatabaseTables_(findSheet, migrating) {
       }
       range.getValues().forEach(function (row) {
         const key = String(row[0]).trim();
+        if (headers.includes('orderCode') || (HV_SCHEMA.Orders.includes('orderCode') && headers.includes('id'))) {
+          const id = row[headers.indexOf('id')];
+          if (ids.has(id)) throw new Error('ID ganda di '+name);
+          ids.add(id);
+          const business = {Orders:'orderCode',OrderItems:'lineKey',StockLedger:'lineKey',Products:'idProduk',Vouchers:'code'}[name];
+          if (business) {
+            const code=row[headers.indexOf(business)];
+            if (!code || unique.has(code)) throw new Error('Kode kosong atau ganda di '+name);
+            unique.add(code);
+          }
+          if (typeof id !== 'string' || !/^[1-9][0-9]{5}$/.test(id) || Number(id)<100001) throw new Error('ID teks tidak valid di '+name);
+        }
         if (!key || keys[name].has(key)) { throw new Error('Kunci kosong atau ganda di tabel ' + name + '.'); }
         keys[name].add(key);
         fields.forEach(function (field) {
@@ -143,6 +156,7 @@ function verifyDatabaseCopy_(source, target, width) {
 function verifyHealthyVibesE2Database() {
   requireSetupAccess_();
   return withLock_(function () {
+    databaseLayout_();
     const report = inspectDatabaseTables_(databaseSheet_, false);
     console.info(JSON.stringify(report));
     return report;
