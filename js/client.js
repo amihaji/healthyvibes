@@ -1504,7 +1504,7 @@
       orderCharges(order) + orderStatusPanel(order) +
       (state.user.role !== 'Viewer' ? '<div class="d-flex gap-2 flex-wrap mb-3 order-detail-buttons">' +
       files.map(function (file) {
-        return '<button class="btn btn-outline-dark" data-file="' + safe(file.driveFileId) + (file.kind === 'STRUK' ? '" data-receipt="yes' : '') +
+        return '<button class="btn btn-outline-dark" data-file="' + safe(file.driveFileId) + (['STRUK', 'TANDATERIMA'].includes(file.kind) ? '" data-receipt="' + file.kind : '') +
           '" type="button">' + buttonLabel('eye', file.kind === 'STRUK'
             ? 'Lihat Struk' : file.kind === 'TANDATERIMA' ? 'Lihat Tanda Terima' : 'Lihat ' + file.kind) + '</button>';
       }).join('') + '<button class="btn btn-green" data-invoice="' + safe(id) +
@@ -2128,18 +2128,19 @@
     }
   }
 
-  // Buka bukti transfer di atas detail pesanan tanpa mengubah isian admin.
+  // Buka bukti transfer atau tanda terima di atas detail pesanan tanpa mengubah isian admin.
   async function previewReceipt(button) {
     if (!dialog.open || document.getElementById('receipt-preview')) { return; }
     const token = state.token;
+    const title = button.dataset.receipt === 'TANDATERIMA' ? 'Tanda terima' : 'Bukti transfer';
     const preview = document.createElement('dialog');
     preview.id = 'receipt-preview';
     preview.setAttribute('aria-labelledby', 'receipt-heading');
     preview.style.cssText = 'width:min(94vw,760px);max-height:92vh;overflow:auto;padding:16px';
     preview.innerHTML = '<div class="d-flex align-items-center justify-content-between mb-2">' +
-      '<h3 class="h5 mb-0" id="receipt-heading">Bukti transfer</h3>' +
+      '<h3 class="h5 mb-0" id="receipt-heading">' + title + '</h3>' +
       '<button type="button" class="btn btn-outline-dark btn-sm">Tutup</button></div>' +
-      '<div role="status">Memuat struk…</div>';
+      '<div role="status">Memuat gambar…</div>';
     document.body.appendChild(preview);
     const content = preview.querySelector('[role="status"]');
     function closePreview() { preview.close(); }
@@ -2161,7 +2162,7 @@
         throw new Error('Format gambar tidak didukung.');
       }
       const img = new Image();
-      img.alt = 'Struk bukti transfer yang diunggah konsumen';
+      img.alt = title + ' yang diunggah konsumen';
       img.style.cssText = 'display:block;max-width:100%;max-height:72vh;margin:auto;object-fit:contain';
       img.src = 'data:' + file.mimeType + ';base64,' + file.base64;
       await img.decode();
@@ -2169,12 +2170,12 @@
       content.replaceChildren(img);
     } catch (error) {
       if (!current()) { closePreview(); return; }
-      content.textContent = 'Struk gagal ditampilkan. Tutup pratinjau dan coba lagi. ' + error.message;
+      content.textContent = title + ' gagal ditampilkan. Tutup pratinjau dan coba lagi. ' + error.message;
     }
   }
 
   async function clickAction(button) {
-    if (button.dataset.receipt === 'yes' && button.dataset.file) {
+    if (['STRUK', 'TANDATERIMA'].includes(button.dataset.receipt) && button.dataset.file) {
       return previewReceipt(button);
     }
     if (button.id === 'nav-toggle') {
