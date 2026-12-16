@@ -1,0 +1,203 @@
+/* Healthy Vibes • R05.2 */
+:root{--pine:#155b44;--mist:#edf4e8;--line:#e9ebe4;--cream:#fffcf6}
+body{background:var(--cream);color:#171c18;font:15px/1.5 'Segoe UI',Arial,sans-serif}
+.site-topbar,.brand-logo,#app .mobile-cart,#menu-section,.n-description,.hero-image,.shop-hero:before,.hv-photo-frame:after{display:none!important}
+body .site-header{background:var(--cream);border:0;box-shadow:none}
+body .site-header .header-inner{display:flex;align-items:center;gap:14px;padding-block:12px;min-height:62px}
+.header-inner .brand{margin-right:auto;width:auto;height:auto}
+.n-logo{display:inline-flex;align-items:center;letter-spacing:-1.1px;font:750 clamp(20px,5.9vw,30px)/1.3 'Segoe UI',Arial,sans-serif;color:var(--pine)}
+.n-logo i{font-weight:400;color:#799b36}
+.n-logo svg{width:1.12em;margin-right:.13em}
+.n-basket,.hv-bottom-nav button{position:relative}
+.n-basket{background:none;border:none;color:#17392d;padding:8px}
+.n-basket svg{width:25px;height:25px}
+.n-count{position:absolute;top:0;left:55%;min-width:18px;line-height:18px;border-radius:20px;background:#ee8022;color:white;font-size:11px}
+#notification:empty{display:none}
+#app.container{padding-top:6px!important}
+#app .shop-hero,.n-welcome{position:relative;isolation:isolate;overflow:hidden;border-radius:21px;background:linear-gradient(140deg,#dfe4b1,#faeaca);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:0;height:auto;padding:clamp(20px,5vw,52px);margin:0 0 18px;color:#141d13;box-shadow:none}
+#app .shop-hero:after,.n-welcome:after{content:"";position:absolute;inset:0 0 0 auto;z-index:-1;height:100%;aspect-ratio:416/243;background:url(../image/hv-natural.webp) 37.2% 25% / 369.23% 421.4% no-repeat;mask-image:linear-gradient(90deg,transparent 51%,black 65%)}
+#app .hero-copy{position:relative;z-index:1;text-align:left}
+#app .hero-copy>span{font:500 clamp(11px,3vw,14px) Arial;background:#fffdf5;color:#174b39;display:inline-block;padding:5px 12px;border-radius:28px}
+#app .shop-hero h1{font:700 clamp(19px,6.2vw,44px)/1.05 Georgia,serif;letter-spacing:-.035em;margin:10px 0;color:#171f14}
+#app .hero-copy p{color:#141e13;font-size:clamp(11px,3.2vw,17px);margin:0 0 16px}
+#app .hero-action{background:linear-gradient(#ffa641,#f18423);border:none;border-radius:30px;color:#281707;padding:9px 15px;font-size:clamp(12px,3vw,15px)}
+.n-switch,.order-type,.n-row,.n-grid,.n-tools>div{display:flex;gap:9px;align-items:center}
+.n-switch{margin:0 auto 14px;max-width:610px}
+.n-switch button,.n-grid button,.n-detail,.n-more{background:none;border:0}
+.n-switch button{flex:1;background:#f3f3ed;color:#202821;border-radius:40px;padding:11px 1px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:clamp(11px,3vw,15px)}
+.n-switch [aria-current],#app .hv-category-pill[aria-pressed=true],#app .order-type .btn-green{background:var(--pine);color:white}
+#app .catalog-filters{padding:0 12px;display:flex;background:#f4f4ef;border:1px solid #ecece6;box-shadow:none;border-radius:28px;margin-bottom:13px;gap:5px;align-items:center;position:relative}
+#app #product-search{background:none;border:0;min-width:0;box-shadow:none;padding:8px 4px;min-height:43px}
+.catalog-filters:focus-within{outline:2px solid var(--pine)}
+.n-tools summary{list-style:none;cursor:pointer;padding:9px}
+.n-tools>div{position:absolute;right:0;top:102%;background:white;padding:12px;box-shadow:0 5px 22px #1233;border-radius:12px;z-index:10}
+#app .hv-category-pills{scroll-margin-top:94px;display:flex;gap:8px;overflow-x:auto;flex-wrap:nowrap;padding:4px 1px;margin:0 0 10px}
+#app .hv-category-pill{background:white;border:1px solid #eee;box-shadow:0 3px 9px #36341b0a;padding:9px 16px;font-size:13px}
+.n-row{flex-wrap:wrap;margin:0 0 6px;font-size:12px;gap:8px}
+#app .order-type{margin:0 auto 0 0!important;gap:3px!important}
+#app .order-type .btn{padding:6px 9px;min-height:32px;border-radius:24px;font-size:12px;border-color:#cbd8cb}
+.n-info,.n-vouchers,.n-pdf{font-size:12px;color:#365746}
+.n-info{margin-bottom:10px}
+.n-vouchers[open]{width:100%}
+#app .shop-layout h2.h4{font-size:20px;margin:14px 0!important}
+#app #products{scroll-margin-top:86px;gap:15px}
+#app #products:not(.hv-products-list){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#app #products .product-card{padding:0;border-radius:16px;border:1px solid var(--line);box-shadow:0 4px 13px #19230e09;overflow:hidden;background:white;min-width:0}
+#app #products:not(.hv-products-list) .product-card{display:flex;flex-direction:column}
+#app #products .hv-photo-frame{margin:0}
+#app #products .hv-photo-frame [data-photo]{border-radius:0;aspect-ratio:1.45;width:100%;height:auto}
+#app #products .product-card h2{padding:10px 10px 4px;margin:0;font:600 15px/1.25 Arial;color:#171717}
+.n-detail{text-align:left;padding:0;color:inherit;font:inherit}
+#app #products .price{margin:auto 0 0!important;padding:4px 10px 10px;gap:3px!important}
+#app #products .price strong{font-size:16px;color:var(--pine)}
+#app #products [data-add]{border-radius:50%;padding:0;min-width:34px;width:34px;height:34px;min-height:34px;background:var(--pine);color:white;border:none}
+#products [data-add] .button-text{display:none}
+.n-product .hv-photo-frame{position:relative}
+.n-product img{width:100%;max-height:40vh;object-fit:cover;border-radius:16px;margin-bottom:14px}
+.n-product .hv-photo-labels{display:none}
+#app .hv-products-list .n-description{display:block;padding-inline:10px}
+#app .panel,dialog,#app .kpi,#app .admin-toolbar,.n-grid button{background:white;border:1px solid var(--line);box-shadow:0 4px 16px #22372009;border-radius:17px}
+#app input.form-control,#app select.form-select,#app textarea{border-radius:12px;min-height:44px}
+body #app #n-checkout,#editor #checkout-button,#checkout-form button[type=submit],#app .login-submit,.n-product .btn{background:#065b55;color:white;border:0;min-height:46px;border-radius:28px}
+#checkout-form button[type=submit]{flex:1}
+.n-thumb{float:left;width:58px;height:58px;margin-right:10px;overflow:hidden;border-radius:12px;background:#eef3e8;font-size:10px}
+.n-thumb img{width:100%;height:100%;object-fit:cover}
+#editor:has(#checkout-button) h2.editorial{display:none}
+#editor #checkout-button{position:sticky;bottom:0}
+#app .login-card{text-align:center;background:linear-gradient(155deg,#fffefb 75%,#e1edda);padding:36px 24px 56px;position:relative;overflow:hidden}
+.login-card:after{content:'';position:absolute;bottom:-12px;left:-5px;width:95px;height:65px;background:url(../image/hv-natural.webp) 0 75% / 768px 512px;mix-blend-mode:multiply}
+.login-form{text-align:left}
+#app #login-title{font-size:21px;margin:20px 0}
+.n-welcome{background:#1c6048;color:white;padding:28px 20px}
+.n-welcome:after{aspect-ratio:429/165;background-size:358.04% 620.61%;background-position:85.36% 23.05%;mask-image:linear-gradient(90deg,transparent 60%,black 66%)}
+.n-welcome h2,.n-welcome p{max-width:61%;color:white!important;margin:0;overflow-wrap:anywhere}
+#app .n-welcome h2{font-size:clamp(20px,5.2vw,29px);margin-bottom:8px}
+.n-welcome p{font-size:clamp(11px,2.65vw,15px)}
+.n-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.n-grid button{display:grid;gap:9px;text-align:left;padding:20px;font-size:14px;color:#181f19;position:relative}
+.n-grid button:after{content:'›';position:absolute;bottom:13px;right:12px;font-size:21px}
+.n-grid svg{width:31px;height:31px;color:var(--pine);stroke-width:2}
+.n-grid button:hover,.n-switch button:hover,#app #products [data-add]:hover{background:#ffd6a7;color:#173d32}
+#app .kpis{padding:12px;border-radius:18px;background:var(--mist);gap:9px}
+#app .kpi{padding:13px;min-width:0}
+#app .kpi strong{font-size:clamp(16px,3.6vw,23px)}
+.n-more{display:none}
+@media(max-width:1050px){
+#app #products:not(.hv-products-list){grid-template-columns:repeat(2,minmax(0,1fr))}
+#app .admin-layout{display:flex;flex-direction:column;gap:12px}
+#admin-body,.admin-navigation{width:100%;min-width:0}
+}
+@media(max-width:767px){
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+body .site-header .header-inner{gap:5px;padding:7px 14px;min-height:58px}
+.header-inner .brand{order:-2}
+.header-inner .n-basket{order:-1}
+.header-inner>.header-account{display:none!important}
+body .site-header .nav-toggle{display:flex!important}
+#app.container{padding-inline:13px;max-width:640px}
+#app .shop-hero{padding:5.4vw 4.6vw;min-height:53vw;margin-bottom:14px}
+#app .shop-hero h1{font-size:5.7vw}
+#app .shop-hero:after{max-width:100%;background-size:369.23% 421.4%}
+#app .shop-layout{display:block}
+#app .cart-panel{display:none!important}
+#app .shop-layout+.mobile-cart{display:none!important}
+body .hv-bottom-nav{display:grid!important;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;padding:5px 2px max(5px,env(safe-area-inset-bottom))}
+body .hv-bottom-nav button{font-size:clamp(10px,2.8vw,12px);padding:0;font-weight:400;gap:3px}
+body .hv-bottom-nav [aria-current]{color:var(--pine);font-weight:bold}
+body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
+#app #products{gap:10px}
+#app #products .product-card h2{font-size:14px}
+#app #products .price strong{font-size:14px}
+.n-pdf .ui-icon,.order-type svg{display:none}
+.n-row{gap:6px}
+#app .steps{display:flex;gap:4px;flex-wrap:nowrap}
+#app .steps span{padding:8px 3px;flex:auto;font-size:11px;text-align:center}
+#app .checkout-layout{display:flex;flex-direction:column;gap:12px}
+#app .checkout-layout>.panel{width:100%;position:static;padding:15px}
+#app .checkout-layout aside{order:-1}
+#checkout-form>.d-flex:last-child{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:white;padding:8px 0;z-index:2}
+#app .admin-toolbar{padding:10px 12px}
+#app .admin-toolbar h1{font-size:16px}
+.n-grid{gap:9px}
+.n-grid button{padding:15px 9px;font-size:clamp(11px,3vw,14px)}
+.n-grid button:after{right:6px;bottom:10px}
+.n-grid svg{width:27px;height:27px}
+#app .kpis{grid-template-columns:1fr 1fr}
+#app .n-welcome{padding:5vw 4vw;min-height:36vw}
+#app .n-welcome:after{max-width:100%}
+#app .n-records,#app .n-records tbody,#app .n-records tr:not([hidden]){display:block;width:100%!important;min-width:0!important;table-layout:auto}
+#app .n-records thead{display:none}
+#app .n-records tr{border:1px solid #e2e9df;border-radius:15px;overflow:hidden;margin:10px 0;padding:9px}
+#app .n-records tbody td{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:right!important;white-space:normal;overflow-wrap:anywhere;font-size:13px;padding:5px;width:auto!important;min-width:0!important;max-width:none!important;position:static;border:none;box-shadow:none;background:white}
+#app .n-records td:before{content:attr(data-title);text-align:left;font-size:11px;color:#617169;flex-shrink:0}
+#app .n-records td:first-child{font-weight:bold;color:var(--pine)}
+#app .users-table tr:not(.expanded) td:nth-child(n+9):not(:last-child),#app .panel:has(.users-table)>.text-muted{display:none}
+.n-more{display:inline-block;background:var(--mist);border-radius:14px;padding:5px 8px;font-size:11px}
+#app .users-table-wrap{max-height:none}
+}
+@media(max-width:360px){.n-logo svg,.n-grid button:after{display:none}#app #products .price{padding:4px 6px 8px}#app #products .price strong{font-size:13px}.n-welcome p{max-width:55%}}
+#app .shop-hero:after{mask-image:linear-gradient(90deg,transparent 62%,black 70%)}
+.n-welcome:after{mask-image:linear-gradient(90deg,transparent 63%,black 69%)}
+#app #products:not(.hv-products-list) .product-card{gap:0;min-height:0}
+#app #products:not(.hv-products-list) .product-card h2{flex:none;min-height:0}
+#app #products .hv-photo-frame img{border-radius:0;margin:0}
+#app .shop-layout .product-prices{min-width:0}
+#app .shop-layout .price [data-add]{flex:0 0 34px}
+#app .shop-layout h2.h4,.n-welcome h2,#admin-body h2{font-weight:700}
+#app .login-card:after{background:none;width:72px;height:80px;bottom:-9px;left:5px;border-radius:90% 0;background:linear-gradient(135deg,#7ca568,#25633d);transform:rotate(12deg);opacity:.4}
+#app .login-card:before{content:'';position:absolute;width:43px;height:70px;bottom:-20px;left:64px;border-radius:90% 0;background:#81af64;transform:rotate(34deg)}
+#app .n-grid button{font-weight:600}
+@media(min-width:768px){
+#app .shop-hero:after{transform:scale(1.26);transform-origin:86% 52%}
+#app .hero-copy{max-width:58%}
+}
+@media(max-width:767px){
+.site-header .header-inner{flex-wrap:wrap}
+.site-header .site-nav{order:8;flex:1 0 100%;padding:12px;max-height:65vh;overflow:auto}
+#checkout-form>.d-flex:last-child{position:static}
+#app .steps{display:grid;grid-template-columns:1fr 1fr 1.2fr}
+#app .steps span{min-width:0}
+#app #products .product-card .price{flex-wrap:nowrap!important}
+#app .n-records tr[hidden]{display:none!important}
+#app .n-records td:last-child .record-actions{flex-wrap:wrap}
+#app .n-records td:last-child .record-actions button{min-width:36px;min-height:36px}
+#app .n-records td:last-child .record-actions button .button-text{display:none}
+#app .n-records td:before{max-width:40%}
+#app .n-records .record-action-cell{min-width:0!important}
+#app .n-records td:has(.n-thumb):before{display:none}
+#app .n-records td .n-thumb{flex-shrink:0}
+#app .n-records td:has(.n-thumb){font-size:15px}
+.n-welcome h2{font-weight:700}
+.n-admin #app:has(.kpis) .admin-toolbar{order:3}
+.n-admin #app:has(.kpis){display:flex;flex-direction:column}
+.n-admin #app:has(.kpis) .admin-navigation{order:2;margin-bottom:12px}
+.n-admin #app:has(.kpis) .admin-navigation[open]{order:0}
+.n-admin .n-grid{margin-top:4px}
+#app .n-grid button{font-weight:500}
+#app .n-grid button svg{margin-left:6px}
+#app .n-welcome{margin-bottom:12px}
+}
+.site-header.is-authenticated .n-login{display:none}
+@media(min-width:768px){.site-header .n-login{display:none}}
+#app .order-section:has([data-my-order]){border:1px solid var(--line);border-radius:16px;background:#fff;padding:15px;margin:12px 0}
+#app .order-section:has([data-my-order]) p:last-child{display:inline-block;padding:4px 10px;border-radius:20px;background:var(--mist);color:var(--pine);margin-top:6px}
+#app #products .product-card .price{flex-direction:row;align-items:center!important}
+#app #products:not(.hv-products-list) .product-card>*{margin-block:0}
+#app #products .product-card .price .product-prices{margin:0;padding:0}
+#app #products .product-card .n-detail{min-height:24px}
+#app .product-card .n-description{overflow-wrap:anywhere}
+#app .n-welcome h2{font-weight:700}
+#app .hero-action{font-weight:600}
+@media(max-width:767px){
+#app .shop-layout .catalog-filters{margin-bottom:9px}
+#app .n-info{margin:0}
+#app .shop-layout h2.h4{margin:8px 0!important}
+#app .n-row{margin-bottom:4px}
+#app .shop-layout #products .product-card .price{padding-top:0}
+#app .shop-layout #products .product-card h2{padding:6px 9px 2px}
+#app .n-welcome p{max-width:58%}
+#app .hero-action{padding:8px 13px}
+#app .n-logo{font-size:27px}
+#app .n-grid button{font-size:clamp(11px,3.35vw,15px)}
+#app .n-grid button:after{bottom:11px;font-size:17px}
+}
