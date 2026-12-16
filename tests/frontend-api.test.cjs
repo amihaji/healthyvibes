@@ -3466,7 +3466,7 @@ test('Daftar backup hanya menawarkan catatan selesai dengan manifest yang cocok'
     { folderId: 'bad', databaseFileId: 'db', status: 'COMPLETED', createdAt: '2026-12-01T12:00:00Z' },
     { folderId: 'started', databaseFileId: 'db', status: 'STARTED', createdAt: '2026-12-03T12:00:00Z' }
   ];
-  const context = vm.createContext({ rows_: () => records, Utilities: { formatDate: () => '02/12/2026' }, DriveApp: {
+  const context = vm.createContext({ databaseLayout_: () => ({}), rows_: () => records, Utilities: { formatDate: () => '02/12/2026' }, DriveApp: {
     getFolderById: id => ({ getName: () => id, isTrashed: () => false, getFilesByName: () => ({ hasNext: () => true, next: () => ({ getBlob: () => ({ getDataAsString: () => JSON.stringify({version: 1, databaseId: id === 'good' ? 'db' : 'wrong', files: []}) }) }) }) }),
     getFileById: () => ({ isTrashed: () => false })
   }});

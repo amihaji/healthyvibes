@@ -49,7 +49,7 @@ function upload_(user, data, customer) {
     order = customer ? accountOrderAccess_(customer, data) : user
       ? rows_('Orders').find(function (row) { return row.id === data.orderId; })
       : accountOrderAccess_(null, data);
-    if (!order || order.fulfillment === 'CANCELLED') {
+    if (!order || ['CANCELLED','EXPIRED'].includes(order.fulfillment)) {
       throw new Error('Bukti transfer tidak dapat diunggah.');
     }
   } else if (kind === 'TANDATERIMA') {
@@ -297,6 +297,7 @@ function backup_(user, progress) {
   };
   if (logCopy) {
     manifest.fresh = fresh_();
+    manifest.r04 = !!databaseLayout_().r04;
     manifest.logDatabaseId = logCopy.getId();
     manifest.counters = exportDatabaseCounters_(mainId);
   }

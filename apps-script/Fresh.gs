@@ -75,8 +75,8 @@ function showFresh_(layout) {
 }
 
 function validateFresh_() {
-  if (!fresh_() || database_().getSheets().length !== 21 || database_('AuditLog').getSheets().length !== 2)
-    throw new Error('Susunan database harus 21 + 2.');
+  if (!fresh_() || database_().getSheets().length !== (databaseLayout_().r04 ? 20 : 21) || database_('AuditLog').getSheets().length !== 2)
+    throw new Error('Susunan database utama dan log tidak sesuai.');
   const report = inspectDatabaseTables_(databaseSheet_,true);
   Object.keys(report).forEach(name=>{
     const missing = report[name].missingReferenceKeys || {};

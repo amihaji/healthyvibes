@@ -1,5 +1,6 @@
 // Menyiapkan harga dan kuota dari server; harga dari browser selalu diabaikan.
 function quote_(data) {
+  if (typeof databaseLayout_==='function' && databaseLayout_().r04 && settings_().ordersEnabled!=='true') throw new Error('Toko belum membuka pemesanan.');
   const config = settings_();
   const available = slots_(data.type, config, rows_('ServiceHours'));
   if (data.date !== available.date || available.times.indexOf(data.time) < 0) {
@@ -95,7 +96,7 @@ function finishOrder_(order) {
       }));
       if (!ledgerKeys.has(lineKey)) ledger.push({
         lineKey, orderId:order.id, productId:item.productId,
-        poolId:item.poolId, poolTable:order.type==='PREORDER'?'PreorderCapacity':'ReadyStock', quantity:item.quantity, state:'RESERVED', createdAt:order.createdAt
+        poolId:item.poolId, poolTable:order.type==='PREORDER'?'PreorderCapacity':'ReadyStock', quantity:item.quantity, state:labelStokR05_(order.fulfillment || 'NEW'), createdAt:order.createdAt
       });
     });
     allocateIds_('OrderItems',items.length).forEach((id,i)=>{items[i].id=id;});
@@ -118,7 +119,7 @@ function finishOrder_(order) {
         productId: item.productId,
         poolId: item.poolId,
         quantity: item.quantity,
-        state: 'RESERVED',
+        state: labelStokR05_(order.fulfillment || 'NEW'),
         createdAt: order.createdAt
       });
     }
@@ -250,10 +251,9 @@ function createOrder_(data, user) {
     createdAt: stamp,
     paymentDeadline: payload.type === 'PREORDER'
       ? new Date(clock_().date + 'T18:00:00+08:00').toISOString()
-      : '',
+      : (typeof deadlineR04_==='function' && databaseLayout_().r04 ? deadlineR04_(payload) : ''),
     paymentStatus: 'UNPAID',
     fulfillment: 'NEW',
-    refundStatus: 'NONE',
     transactionState: 'PREPARING',
     snapshotJson: JSON.stringify({
       items: priced.items,
@@ -340,7 +340,7 @@ function orderAmounts_(order) {
 // Pembayaran diverifikasi dari mutasi masuk dan referensi unik, bukan foto.
 function verifyPayment_(user, data) {
   const order = rows_('Orders').find(function (row) { return row.id === data.orderId; });
-  if (!order || order.fulfillment === 'CANCELLED' || order.transactionState !== 'COMMITTED') {
+  if (!order || ['CANCELLED','EXPIRED'].includes(order.fulfillment) || order.transactionState !== 'COMMITTED') {
     throw new Error('Pesanan tidak dapat menerima pembayaran.');
   }
   const reference = text_(data.reference, 'Referensi transaksi', 150);
@@ -394,7 +394,7 @@ function fulfillment_(user, data) {
     throw new Error('Perubahan tahap tidak valid.');
   }
   const paid = paidAmount_(order.id) === Number(order.total);
-  const cashPickup = order.type === 'DIRECT' && order.receipt === 'PICKUP';
+  const cashPickup = order.type === 'DIRECT' && order.receipt === 'PICKUP' && order.paymentMethod === 'PICKUP_CASH';
   if (data.status === 'PREPARING' && !paid && !cashPickup) {
     throw new Error('Pembayaran produk belum terverifikasi.');
   }
@@ -417,6 +417,8 @@ function fulfillment_(user, data) {
     fulfillment: data.status,
     preparedAt: data.status === 'PREPARING' ? now_() : order.preparedAt
   });
+  if (databaseLayout_().r04)
+    syncLedgerR04_([Object.assign({},order,{fulfillment:data.status})]);
   audit_(user, 'FULFILLMENT', order.id, data.status);
   return true;
 }
@@ -452,4 +454,13 @@ function saveTestimonial_(user, data) {
   };
   append_('Testimonials', record);
   return { rating: rating, aspects: aspects, comment: comment, createdAt: record.createdAt };
+}
+
+// Status berasal dari Orders. Perubahan label tidak mengubah kuantitas.
+function labelStokR05_(stage) {
+  const labels={NEW:'Pesanan Baru',CONFIRMED:'Dikonfirmasi',PREPARING:'Sedang Disiapkan',
+    READY:'Siap Diterima',DISPATCHED:'Sedang Dikirim',COMPLETED:'Selesai',
+    EXPIRED:'Batal Otomatis',CANCELLED:'Dibatalkan'};
+  if (!Object.prototype.hasOwnProperty.call(labels,stage)) throw new Error('Tahap pesanan tidak dikenal: '+stage);
+  return labels[stage];
 }

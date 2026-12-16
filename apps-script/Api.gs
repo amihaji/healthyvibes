@@ -167,6 +167,7 @@ function dispatch_(request) {
     shipping: 'Pesanan', report: 'Laporan', backup: 'Backup', listBackups: 'Backup', restoreStaging: 'Backup'
   };
   if (pages[action]) { requireMenu_(user, pages[action], !['download', 'report'].includes(action)); }
+  if (typeof sweepR04_==='function' && ['verifyPayment','fulfillment','createOrder','upload','myOrderUpload','shipping'].includes(action) && databaseLayout_().r04) sweepR04_(true);
   const operations = {
     createOrder: function () { return createOrder_(data, user); },
     myOrders: function () { return myOrders_(user, data); },
@@ -219,7 +220,7 @@ function catalog_(data) {
   const validOrders = Object.create(null);
   orders.forEach(function (order) {
     if (order.paymentStatus === 'PAID' && order.transactionState === 'COMMITTED' &&
-        order.fulfillment !== 'CANCELLED') { validOrders[String(order.id)] = true; }
+        !['CANCELLED','EXPIRED'].includes(order.fulfillment)) { validOrders[String(order.id)] = true; }
   });
   rows_('OrderItems').forEach(function (item) {
     if (validOrders[String(item.orderId)]) {
@@ -237,7 +238,7 @@ function catalog_(data) {
     orders.forEach(function (order) {
       if (order.type && order.type !== type) return;
       if (!['PREPARING', 'COMMITTED'].includes(order.transactionState) ||
-        (order.fulfillment === 'CANCELLED' && !order.preparedAt)) {
+        (['CANCELLED','EXPIRED'].includes(order.fulfillment) && !order.preparedAt)) {
         return;
       }
       JSON.parse(order.snapshotJson).items.forEach(function (item) {

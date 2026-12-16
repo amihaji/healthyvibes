@@ -254,7 +254,7 @@ function deleteMaster_(user, data) {
   }
   if (fresh_()) {
     if (table === 'Products') inUse = inUse || referenced('Files','productId');
-    if (table === 'Users') inUse = inUse || [['Sessions','userId'],['PasswordResets','userId'],['Payments','verifiedBy'],['Refunds','completedBy'],['Files','uploadedBy']].some(pair=>referenced(pair[0],pair[1]));
+    if (table === 'Users') inUse = inUse || [['Sessions','userId'],['PasswordResets','userId'],['Payments','verifiedBy'],['Files','uploadedBy']].some(pair=>referenced(pair[0],pair[1]));
   }
   if (inUse) {
     throw new Error('Record masih dipakai oleh produk, stok, atau pesanan. Hapus relasi master yang tidak dipakai dahulu, atau gunakan Edit untuk menonaktifkan data.');
@@ -387,7 +387,7 @@ function adminData_(user, data) {
 // Ringkasan dihitung sekali tanpa menyusun detail laporan atau membaca ulang pesanan.
 function adminSummary_() {
   const orders = rows_('Orders').filter(function (order) {
-    return order.transactionState === 'COMMITTED';
+    return order.transactionState === 'COMMITTED' && order.fulfillment !== 'EXPIRED';
   });
   const ids = new Set(orders.map(function (order) { return order.id; }));
   const payments = rows_('Payments').reduce(function (sum, row) {
@@ -478,12 +478,11 @@ function report_(user, data) {
       }));
   });
   const payments = rows_('Payments');
-  const refunds = rows_('Refunds');
+
   const rows = orders.map(function (order) {
     const paid = payments.filter(function (row) { return row.orderId === order.id; })
       .reduce(function (sum, row) { return sum + Number(row.amount); }, 0);
-    const returned = refunds.filter(function (row) { return row.orderId === order.id; })
-      .reduce(function (sum, row) { return sum + Number(row.amount); }, 0);
+
     const amounts = orderAmounts_(order);
     return {
       nomor: order.id,
@@ -500,10 +499,8 @@ function report_(user, data) {
       ongkirDalamTagihan: amounts.shippingFee,
       tagihan: Number(order.total),
       pembayaran: paid,
-      refund: returned,
-      sisaKas: paid - returned,
-      status: order.fulfillment,
-      statusRefund: order.refundStatus
+      sisaKas: paid,
+      status: order.fulfillment
     };
   });
   return {
@@ -511,16 +508,14 @@ function report_(user, data) {
     summary: {
       orders: rows.length,
       payments: rows.reduce(function (sum, row) { return sum + row.pembayaran; }, 0),
-      refunds: rows.reduce(function (sum, row) { return sum + row.refund; }, 0),
-      pending: orders.filter(function (order) { return order.paymentStatus !== 'PAID'; }).length,
-      refundPending: orders.filter(function (order) { return order.refundStatus === 'PENDING'; }).length
+      pending: orders.filter(function (order) { return order.fulfillment !== 'EXPIRED' && order.paymentStatus !== 'PAID'; }).length
     }
   };
 }
 
 function saveShipping_(user, data) {
   const order = rows_('Orders').find(function (row) { return row.id === data.orderId; });
-  if (!order || order.receipt !== 'DELIVERY') {
+  if (!order || order.fulfillment==='EXPIRED' || order.receipt !== 'DELIVERY') {
     throw new Error('Bukan pesanan antar.');
   }
   const old = rows_('Shipping').find(function (row) { return row.orderId === order.id; });

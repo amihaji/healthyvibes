@@ -42,7 +42,7 @@ function listBackups_(data) {
       const manifests = folder.getFilesByName('manifest.json');
       if (!manifests.hasNext() || folder.isTrashed()) return item;
       const manifest = JSON.parse(manifests.next().getBlob().getDataAsString());
-      if (!validBackupManifest_(manifest, row)) return item;
+      if (!validBackupManifest_(manifest, row) || (!!manifest.r04 !== !!databaseLayout_().r04)) return item;
       if (DriveApp.getFileById(manifest.databaseId).isTrashed()) return item;
       if (manifest.version === 2 && DriveApp.getFileById(manifest.logDatabaseId).isTrashed()) return item;
       item.fileCount = manifest.files.length + (manifest.version === 2 ? 2 : 1);
@@ -72,6 +72,8 @@ function restoreStaging_(user, data, progress) {
   if (!validBackupManifest_(manifest, backup) || !manifest.folders) {
     throw new Error('Manifest backup tidak sesuai.');
   }
+  if (!!manifest.r04 !== !!databaseLayout_().r04)
+    throw new Error('Gunakan versi aplikasi yang sesuai dengan backup. Backup sebelum R04 perlu dipulihkan di staging E2 lama.');
   progress(10);
   const destination = DriveApp.getFolderById(
     fresh_() ? databaseLayout_().rootId : PropertiesService.getScriptProperties().getProperty('ROOT_FOLDER_ID')
@@ -105,6 +107,9 @@ function restoreStaging_(user, data, progress) {
     }));
   }
   // Backup lama dibersihkan pada salinan staging, tanpa menyentuh produksi.
+  if (manifest.r04) {
+    inspectDatabaseTables_(n=>(HV_LOG_TABLES.includes(n)?logDb:db).getSheetByName(n),true);
+  } else {
   removeShippingConfirmation_(db);
   removeLegacyOrderAccessColumn_(db);
   extendAccountSchema_(db);
@@ -113,6 +118,7 @@ function restoreStaging_(user, data, progress) {
   extendSchemaColumns_(db, 'Products');
   normalizeProductUnits_(db);
   assignMasterCodes_(db);
+  }
   const resets = db.getSheetByName('PasswordResets') || db.insertSheet('PasswordResets');
   if (!resets.getLastRow()) {
     resets.getRange(1, 1, 1, HV_SCHEMA.PasswordResets.length).setValues([HV_SCHEMA.PasswordResets]);
@@ -165,8 +171,8 @@ function restoreStaging_(user, data, progress) {
       ['BACKUP','ARSIP'].forEach(kind=>{ folders[kind] = destination.createFolder(kind).getId(); });
     }
     stagingConfig.counterProperties = databaseCounterProperties_(restored.getId(), manifest.counters);
-    stagingConfig.HV_DATABASE_LAYOUT = JSON.stringify({
-      mainId: restored.getId(), logId: restoredLogs.getId(), fresh: !!manifest.fresh, folders, rootId:destination.getId()
+    stagingConfig[manifest.r04 ? 'HV_R04_LAYOUT' : 'HV_DATABASE_LAYOUT'] = JSON.stringify({
+      mainId: restored.getId(), logId: restoredLogs.getId(), fresh: !!manifest.fresh, r04: !!manifest.r04, folders, rootId:destination.getId()
     });
   }
   SpreadsheetApp.flush();

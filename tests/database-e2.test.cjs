@@ -60,6 +60,7 @@ function fixture(rowsByName = {}) {
     const result = {
       rows, getName: () => name, getLastRow: () => rows.length,
       getLastColumn: () => rows[0]?.length ?? 0, getMaxColumns: () => 100, getMaxRows: () => 1000, setFrozenRows() {}, deleteRows(first,count){rows.splice(first-1,count);},
+      deleteColumns(first,count){rows.forEach(r=>r.splice(first-1,count));},
       copyTo(target) { return sheet(target, 'Copy of ' + name, rows); },
       setName(label) { book.sheets.delete(name); name = label; book.sheets.set(name, result); return result; },
       getRange(row, column, count, width) {
@@ -70,6 +71,7 @@ function fixture(rowsByName = {}) {
           getDisplayValues: () => grid(String),
           getFormulas: () => grid(value => typeof value === 'string' && value.startsWith('=') ? value : ''),
           getNumberFormats: () => grid(() => 'General'), setNumberFormats() {}, setNumberFormat() {},
+          setValue(value) { this.setValues([[value]]); },
           setValues(values) {
             values.forEach((line, r) => line.forEach((value, c) => {
               rows[row - 1 + r] ??= [];
@@ -465,4 +467,149 @@ test('Keranjang ke checkout E2, harga server, retry lintas request dan stok habi
   data.requestId='mock2';
   assert.throws(checkout,/mencukupi/);
   c.checkFreshE2();
+});
+
+function r04Fixture(){
+  // Simulasi tanggal Sheets memakai format WITA yang sama dengan produksi.
+  const f=freshFixture(),c=f.context;
+  c.Date=Date; c.Utilities.formatDate=(d,z,fmt)=>fmt==="yyyy-MM-dd"?new Date(d.getTime()+28800000).toISOString().slice(0,10):"10/12/2026";
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../apps-script/UpgradeR04.gs'),'utf8'),c);
+  c.installFreshE2();
+  const triggers=[];
+  c.ScriptApp.getProjectTriggers=()=>triggers;
+  c.ScriptApp.newTrigger=name=>({timeBased(){return this;},everyMinutes(m){assert.equal(m,5);return this;},
+    create(){triggers.push({getHandlerFunction:()=>name});}});
+  return {...f,triggers};
+}
+test('R04 salinan 20+2, sumber aman, trigger tunggal, backup dan restore staging',()=>{
+  const f=r04Fixture(), c=f.context;
+  const old=JSON.parse(f.props.get('HV_DATABASE_LAYOUT'));
+  c.upgradeHealthyVibesR05();
+  const layout=JSON.parse(f.props.get('HV_R04_LAYOUT'));
+  assert.notEqual(layout.mainId,old.mainId);
+  assert.notEqual(layout.logId,old.logId);
+  assert.deepEqual(JSON.parse(f.props.get('HV_DATABASE_LAYOUT')),old);
+  assert.equal(f.books.get(old.mainId).getSheets().length,21);
+  assert.equal(f.books.get(layout.mainId).getSheets().length,20);
+  assert.ok(!f.books.get(layout.mainId).getSheetByName('Orders').rows[0].some(k=>/cancel|refund/i.test(k)));
+  c.upgradeHealthyVibesR05();
+  assert.equal(f.triggers.length,1);
+  c.withLock_(()=>{
+    const restore=row=>c.restoreStaging_({id:'100001'},{folderId:row.folderId,confirmation:'RESTORE KE STAGING'});
+    assert.throws(()=>restore(c.rows_('BackupLog')[0]),/versi aplikasi/);
+    c.backup_({id:'100001'});
+    restore(c.rows_('BackupLog')[1]);
+  });
+  c.checkFreshE2();
+});
+test('R04 gagal sebelum aktivasi mempertahankan database aktif',()=>{
+  const f=r04Fixture(),c=f.context, old=f.props.get('HV_DATABASE_LAYOUT');
+  c.ScriptApp.newTrigger=()=>{throw Error('izin trigger')};
+  assert.throws(()=>c.upgradeHealthyVibesR05(),/izin trigger/);
+  assert.equal(f.props.get('HV_DATABASE_LAYOUT'),old);
+  assert.equal(f.props.has('HV_R04_LAYOUT'),false);
+});
+test('R04 lindungi riwayat dan transaksi terputus',()=>{
+  const c=r04Fixture().context;
+  assert.throws(()=>c.guardR04_([],[{}]),/Riwayat/);
+  assert.throws(()=>c.guardR04_([{cancelReason:'lama'}],[]),/Riwayat/);
+  assert.throws(()=>c.guardR04_([{transactionState:'PREPARING'}],[]),/tuntas/);
+});
+test('R04 batas WITA, pembayaran tunai, persiapan dan lunas',()=>{
+  const c=r04Fixture().context;
+  const order={transactionState:'COMMITTED',fulfillment:'CONFIRMED',type:'DIRECT',paymentMethod:'QRIS',
+    paymentStatus:'UNPAID',date:'2026-12-25',time:'16:00'};
+  const at=Date.parse('2026-12-25T08:00:00Z');
+  assert.equal(c.dueR04_(order,at-1),false);
+  assert.equal(c.dueR04_(order,at),true);
+  for(const patch of [{paymentMethod:'PICKUP_CASH'},{paymentStatus:'PAID'},{preparedAt:'yes'},{fulfillment:'READY'}])
+    assert.equal(c.dueR04_({...order,...patch},at),false);
+  assert.equal(c.dueR04_({...order,type:'PREORDER',paymentDeadline:'2026-12-25T18:00:00+08:00'},at),false);
+});
+test('R04 saldo stok, bukti tunggu verifikasi, transaksi lama dan idempotensi',()=>{
+  const f=r04Fixture(),c=f.context;
+  c.withLock_(()=>{
+    const cat=c.append_('Categories',{name:'Kue',active:true});
+    const product=c.append_('Products',{code:'SN001',categoryId:cat.id,name:'Kue',price:10000,active:true});
+    const pool=c.append_('ReadyStock',{productId:product.id,capacity:10});
+    for(let i=1;i<=4;i++){
+      const id='HV-010125-000'+i;
+      const o=c.append_('Orders',{id,transactionState:'COMMITTED',type:'DIRECT',date:'2025-01-01',time:'10:00',
+        paymentStatus:i===1?'PAID':'UNPAID',paymentMethod:'TRANSFER',fulfillment:i===1?'COMPLETED':'NEW',
+        snapshotJson:JSON.stringify({items:[{poolId:pool.id,quantity:1}]}),refundStatus:'NONE'});
+      c.append_('StockLedger',{orderId:id,productId:product.id,poolId:pool.id,quantity:1,poolTable:'ReadyStock',state:'RESERVED',lineKey:id+':0'});
+      if(i===3)c.append_('Files',{orderId:id,kind:'STRUK',driveFileId:'dummy'});
+      if(i===4)c.append_('Payments',{orderId:id,amount:10000});
+    }
+  });
+  const result=c.upgradeHealthyVibesR05();
+  assert.equal(result.checks.expired,1);
+  assert.equal(result.checks.review,2);
+  assert.equal(c.expiryR04_().ledger,0);
+  c.withLock_(()=>{
+    assert.equal(c.rows_('StockLedger').map(r=>r.state).join(','),'Selesai,Batal Otomatis,Pesanan Baru,Pesanan Baru');
+    assert.equal(c.usedCapacity_('100001',c.rows_('Orders'),'DIRECT'),3);
+    assert.throws(()=>c.verifyPayment_({},{orderId:'HV-010125-0002'}),/tidak dapat/);
+  });
+});
+
+test('R04 checkout tutup dan buka dengan keranjang terisi',()=>{
+  const code=fs.readFileSync(path.join(__dirname,'../js/client.js'),'utf8');
+  const c=vm.createContext({state:{catalog:{settings:{ordersEnabled:'false'}}},
+    cartSummary:()=>({lines:[{product:{id:'1',name:'A',unitPrice:1},quantity:1}],total:1}),
+    safe:String,buttonLabel:()=>'',iconButton:()=>'',rupiah:String});
+  vm.runInContext(code.slice(code.indexOf('  function renderCart()'),code.indexOf('\n  }',code.indexOf('  function renderCart()'))+4),c);
+  assert.match(c.renderCart(),/checkout-button" type="button" disabled/);
+  c.state.catalog.settings.ordersEnabled='true';
+  assert.doesNotMatch(c.renderCart(),/checkout-button" type="button" disabled/);
+});
+test('R04 preorder dilepas pada 18 WITA, stok langsung tetap terpisah',()=>{
+  const c=r04Fixture().context;
+  const o={type:'PREORDER',paymentMethod:'TRANSFER',paymentStatus:'UNPAID',fulfillment:'NEW',
+    transactionState:'COMMITTED',paymentDeadline:'2026-12-16T18:00:00+08:00',
+    snapshotJson:JSON.stringify({items:[{poolId:'100001',quantity:2}]})};
+  const at=Date.parse('2026-12-16T10:00:00Z');
+  assert.equal(c.dueR04_(o,at-1),false);
+  assert.equal(c.dueR04_(o,at),true);
+  assert.equal(c.usedCapacity_('100001',[o],'PREORDER'),2);
+  o.fulfillment='EXPIRED';
+  const orders=[o,{...o,type:'DIRECT',fulfillment:'COMPLETED'}];
+  assert.equal(c.usedCapacity_('100001',orders,'PREORDER'),0);
+  assert.equal(c.usedCapacity_('100001',orders,'DIRECT'),2);
+});
+test('R04 penyelesaian baru mengubah ledger sekali dan menolak pengulangan',()=>{
+  const f=r04Fixture(),c=f.context;
+  c.upgradeHealthyVibesR05();
+  c.withLock_(()=>{
+    assert.throws(()=>c.quote_({}),/belum membuka/);
+    const id='HV-010125-0099',user={id:'100001'},data={orderId:id,status:'COMPLETED'};
+    c.append_('Orders',{id,transactionState:'COMMITTED',type:'DIRECT',receipt:'DELIVERY',fulfillment:'DISPATCHED',paymentStatus:'PAID',total:37000});
+    c.append_('Payments',{orderId:id,amount:37000});
+    c.append_('StockLedger',{orderId:id,state:'RESERVED',lineKey:id+':0'});
+    assert.throws(()=>c.fulfillment_(user,data),/tanda terima/);
+    c.append_('Files',{orderId:id,kind:'TANDATERIMA'});
+    c.fulfillment_(user,data);
+    assert.equal(c.rows_('StockLedger')[0].state,'Selesai');
+    assert.throws(()=>c.fulfillment_(user,data),/tidak valid/);
+  });
+});
+
+test('R05 semua tahap pengiriman, dua produk dan sinkronisasi berulang',()=>{
+ const c=r04Fixture().context;
+ c.upgradeHealthyVibesR05();
+ c.withLock_(()=>{
+  const id='HV-010125-0098';
+  c.append_('Orders',{id,transactionState:'COMMITTED',type:'DIRECT',receipt:'DELIVERY',fulfillment:'NEW',paymentStatus:'PAID',total:37000});
+  c.append_('Payments',{orderId:id,amount:37000});
+  c.append_('Files',{orderId:id,kind:'TANDATERIMA'});
+  for(let i=0;i<2;i++) c.append_('StockLedger',{orderId:id,state:'RESERVED',quantity:i+1,lineKey:id+':'+i});
+  c.syncLedgerR04_(c.rows_('Orders'));
+  for(const [status,label] of Object.entries({NEW:'Pesanan Baru',CONFIRMED:'Dikonfirmasi',PREPARING:'Sedang Disiapkan',READY:'Siap Diterima',DISPATCHED:'Sedang Dikirim',COMPLETED:'Selesai'})){
+   if(status!=='NEW') c.fulfillment_({id:'100001'},{orderId:id,status});
+   assert.equal(c.rows_('StockLedger').map(r=>r.state+r.quantity).join(','),label+'1,'+label+'2');
+   assert.equal(c.syncLedgerR04_(c.rows_('Orders')),0);
+  }
+  assert.equal(c.labelStokR05_('CANCELLED'),'Dibatalkan');
+  assert.throws(()=>c.labelStokR05_('UNKNOWN'));
+ });
 });

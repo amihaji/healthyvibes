@@ -14,12 +14,13 @@ let hvDbOperation_ = null;
 function databaseLayout_() {
   if (hvDbOperation_ && hvDbOperation_.layout) { return hvDbOperation_.layout; }
   const props = PropertiesService.getScriptProperties();
-  const raw = typeof HV_SCHEMA === 'undefined' ? null : props.getProperty('HV_DATABASE_LAYOUT');
+  const raw = typeof HV_SCHEMA === 'undefined' ? null : (props.getProperty('HV_R04_LAYOUT') || props.getProperty('HV_DATABASE_LAYOUT'));
   const layout = raw ? JSON.parse(raw) : { mainId: props.getProperty('DATABASE_ID') };
   if (raw && (!layout || !layout.mainId || !layout.logId || layout.mainId === layout.logId)) {
     throw new Error('Konfigurasi dua database tidak valid.');
   }
   if (layout.fresh) useFreshSchema_();
+  if (layout.r04) schemaR04_();
   if (hvDbOperation_) { hvDbOperation_.layout = layout; }
   return layout;
 }

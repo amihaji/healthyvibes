@@ -365,7 +365,7 @@
         return '<article class="order-section"><div class="d-flex justify-content-between align-items-center gap-2">' +
           '<div><strong class="text-break">' + safe(order.id) + '</strong><p class="small mb-1">' +
           safe(dateTimeText(order.createdAt)) + ' WITA</p><p class="mb-0">' + rupiah(order.total) +
-          ' · ' + (order.paymentStatus === 'PAID' ? 'Lunas' : 'Belum lunas') + '</p><p class="small mb-0">' +
+          ' · ' + (order.fulfillment === 'EXPIRED' ? 'Tidak ditagih' : order.paymentStatus === 'PAID' ? 'Lunas' : 'Belum lunas') + '</p><p class="small mb-0">' +
           safe(fulfillmentLabel(order.fulfillment)) + '</p></div>' +
           iconButton('eye', 'Detail pesanan ' + order.id, 'data-my-order="' + safe(order.id) + '"', 'Detail') +
           '</div></article>';
@@ -450,7 +450,7 @@
       '<p class="small text-secondary">Pilih layanan pengiriman saat Checkout; ongkir masuk total pembayaran. ' +
       'Keranjang belum menahan stok.</p>' +
       '<button class="btn btn-primary w-100" id="checkout-button" type="button"' +
-      (!summary.lines.length ? ' disabled' : '') + '>' + buttonLabel('cart', 'Lanjut Checkout') + '</button>';
+      (!summary.lines.length || state.catalog?.settings?.ordersEnabled !== 'true' ? ' disabled' : '') + '>' + buttonLabel('cart', 'Lanjut Checkout') + '</button>';
   }
 
   // Menampilkan banner, pilihan jenis pesanan, pencarian produk, dan keranjang.
@@ -688,6 +688,7 @@
     if (state.catalogLoading || state.catalogError) {
       throw new Error('Tunggu harga dan stok terbaru sebelum checkout.');
     }
+    if (state.catalog?.settings?.ordersEnabled !== 'true') throw new Error('Toko belum membuka pemesanan.');
     if (!cartLines().length) {
       throw new Error('Tambahkan produk terlebih dahulu.');
     }
@@ -803,6 +804,10 @@
           (index + 1) + '. ' + label + '</span>';
       }).join('') + '</div><div class="checkout-layout"><section class="panel">' +
       '<form id="checkout-form">' + content +
+      (step === 3 && recipient.paymentMethod !== 'PICKUP_CASH' ?
+        '<p class="small order-notice">Bayar dan unggah bukti sebelum ' +
+        (state.type === 'PREORDER' ? 'pukul 18.00 WITA hari ini' : 'jadwal penerimaan') +
+        '. Pesanan yang belum dibayar dan belum diproses dapat kedaluwarsa.</p>' : '') +
       '<div class="d-flex gap-2 mt-4"><button class="btn btn-outline-dark" id="checkout-back" ' +
       'type="button">' + buttonLabel('back', 'Kembali') + '</button><button class="btn btn-primary" type="submit"' +
       (step === 1 && !schedule.times.length ? ' disabled' : '') + '>' +
@@ -903,11 +908,11 @@
     return {
       NEW: 'Pesanan baru', CONFIRMED: 'Dikonfirmasi', PREPARING: 'Sedang disiapkan',
       READY: 'Siap diterima', DISPATCHED: 'Sedang dikirim', COMPLETED: 'Selesai',
-      CANCELLED: 'Dibatalkan'
+      EXPIRED: 'Kedaluwarsa', CANCELLED: 'Dibatalkan'
     }[status] || 'Status belum diketahui';
   }
 
-  // Pisahkan pembayaran dari pengerjaan; permintaan batal belum berarti dibatalkan.
+  // Status pembayaran dan tahap pesanan ditampilkan terpisah.
   function orderStatusPanel(order) {
     const descriptions = {
       NEW: 'Pesanan sudah tercatat dan menunggu konfirmasi toko.',
@@ -916,19 +921,20 @@
       READY: order.receipt === 'DELIVERY' ? 'Produk siap diserahkan kepada kurir.' : 'Produk siap diambil di toko.',
       DISPATCHED: 'Produk sedang dalam perjalanan ke alamat penerima.',
       COMPLETED: 'Pesanan sudah diterima dan proses pesanan selesai.',
+      EXPIRED: 'Batas pembayaran telah lewat. Stok atau kuota sudah dilepas. Jangan transfer untuk pesanan ini.',
       CANCELLED: 'Riwayat pesanan lama yang telah dibatalkan.'
     };
     const stages = ['NEW', 'CONFIRMED', 'PREPARING', 'READY']
       .concat(order.receipt === 'DELIVERY' ? ['DISPATCHED'] : []).concat(['COMPLETED']);
     const current = stages.indexOf(order.fulfillment);
-    const cancelled = order.fulfillment === 'CANCELLED';
+    const cancelled = ['EXPIRED','CANCELLED'].includes(order.fulfillment);
     return '<section class="order-status-panel" aria-label="Status terkini pesanan">' +
       '<div class="order-info-grid"><div><span class="order-caption">Tahap pesanan</span>' +
       '<strong class="order-status-title">' + safe(fulfillmentLabel(order.fulfillment)) +
       '</strong><p class="small mb-0">' + safe(descriptions[order.fulfillment] || 'Silakan hubungi Admin untuk informasi status.') +
       '</p></div><div><span class="order-caption">Pembayaran produk</span>' +
-      '<strong class="order-status-title">' + (order.paymentStatus === 'PAID' ? 'Lunas' : 'Belum lunas') +
-      '</strong><p class="small mb-0">' + (order.paymentStatus === 'PAID'
+      '<strong class="order-status-title">' + (order.fulfillment === 'EXPIRED' ? 'Tidak ditagih' : order.paymentStatus === 'PAID' ? 'Lunas' : 'Belum lunas') +
+      '</strong><p class="small mb-0">' + (order.fulfillment === 'EXPIRED' ? 'Hubungi toko jika sudah transfer.' : order.paymentStatus === 'PAID'
         ? 'Pembayaran sudah diverifikasi oleh toko.'
         : 'Pembayaran belum diverifikasi toko. Unggah bukti transfer tidak otomatis membuat pesanan lunas.') +
       '</p></div></div>' +
@@ -1053,7 +1059,7 @@
       '<button class="btn btn-outline-dark btn-sm" data-nav="status" type="button">' +
       buttonLabel('orders', 'Pesanan Saya') + '</button>' +
       '</div></section>' +
-      (order.paymentStatus !== 'PAID' && !['CANCELLED', 'COMPLETED'].includes(order.fulfillment)
+      (order.paymentStatus !== 'PAID' && !['EXPIRED', 'CANCELLED', 'COMPLETED'].includes(order.fulfillment)
         ? '<form id="proof-form" class="order-section">' +
       '<h2 class="h5">Bukti Pembayaran</h2>' +
       '<p class="small">Setelah transfer, unggah bukti agar toko dapat memeriksa pembayaran Anda.</p>' +
@@ -1447,7 +1453,7 @@
       '<div class="col-sm-6"><input id="order-search" class="form-control" placeholder="Cari nomor/nama/HP" aria-label="Cari pesanan"></div>' +
       '<div class="col-sm-6"><select id="order-filter" class="form-select" aria-label="Status">' +
       '<option value="">Semua status</option>' +
-      ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'DISPATCHED', 'COMPLETED', 'CANCELLED']
+      ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'DISPATCHED', 'COMPLETED', 'EXPIRED', 'CANCELLED']
         .map(function (status) {
           return '<option value="' + status + '">' + safe(fulfillmentLabel(status)) + '</option>';
         }).join('') + '</select></div></div><div id="order-list"></div></section>';
@@ -1502,6 +1508,8 @@
       (state.user.role !== 'Viewer' ? '<p>' + safe(order.name + ' | ' + order.phone) +
         '</p><p>' + safe(order.address) + '</p>' : '') +
       orderCharges(order) + orderStatusPanel(order) +
+      (order.paymentStatus === 'UNPAID' && ['NEW','CONFIRMED'].includes(order.fulfillment) &&
+        files.some(f=>f.kind === 'STRUK') ? '<p class="order-notice small">Struk menunggu pemeriksaan. Cek mutasi rekening. Stok tetap ditahan selama pemeriksaan.</p>' : '') +
       (state.user.role !== 'Viewer' ? '<div class="d-flex gap-2 flex-wrap mb-3 order-detail-buttons">' +
       files.map(function (file) {
         return '<button class="btn btn-outline-dark" data-file="' + safe(file.driveFileId) + (['STRUK', 'TANDATERIMA'].includes(file.kind) ? '" data-receipt="' + file.kind : '') +
@@ -1509,7 +1517,7 @@
             ? 'Lihat Struk' : file.kind === 'TANDATERIMA' ? 'Lihat Tanda Terima' : 'Lihat ' + file.kind) + '</button>';
       }).join('') + '<button class="btn btn-green" data-invoice="' + safe(id) +
       '" type="button">' + buttonLabel('download', 'Invoice PDF') + '</button></div><hr>' : '') +
-      (canManageMaster('Pesanan') ? '<form id="order-action-form" data-id="' + safe(id) + '">' +
+      (order.fulfillment !== 'EXPIRED' && canManageMaster('Pesanan') ? '<form id="order-action-form" data-id="' + safe(id) + '">' +
       '<h2 class="h5">Tindakan Admin</h2>' +
       selectField('Tindakan', 'action', [
         ['', 'Pilih tindakan terlebih dahulu'],
@@ -1589,6 +1597,7 @@
     if (action === 'verifyPayment' && (order.paymentStatus === 'PAID' || order.fulfillment === 'CANCELLED')) {
       unavailable = 'Pesanan ini sudah lunas atau dibatalkan; pembayaran tidak perlu dicatat lagi.';
     }
+    if (order.fulfillment === 'EXPIRED') unavailable = 'Pesanan kedaluwarsa. Tindakan dinonaktifkan.';
     if (unavailable) {
       fields.forEach(function (name) { form.elements[name].disabled = true; form.elements[name].required = false; });
     }
@@ -1917,13 +1926,13 @@
         ...(state.admin.tables.Categories || []).map(function (row) { return [row.id, row.name]; })
       ], '') + selectField('Status pesanan', 'status', [
         ['', 'Semua'],
-        ...['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'DISPATCHED', 'COMPLETED', 'CANCELLED']
+        ...['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'DISPATCHED', 'COMPLETED', 'EXPIRED', 'CANCELLED']
           .map(function (status) { return [status, fulfillmentLabel(status)]; })
       ], '') + '<button class="btn btn-green" type="submit">' + buttonLabel('report', 'Tampilkan') + '</button></form>' +
       '<div id="report-result" class="mt-4"></div></section>';
   }
 
-  // Data historis refund tidak dihapus dari server; hanya disembunyikan dari laporan.
+  // Ringkasan pembayaran periode terpilih.
   function renderReport() {
     const report = state.report;
     const rows = reportDisplayRows();

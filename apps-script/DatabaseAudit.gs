@@ -3,6 +3,7 @@
 function auditHealthyVibesE2() {
   requireSetupAccess_();
   return withLock_(function () {
+    databaseLayout_();
     const result = Object.keys(HV_SCHEMA).map(function (name) {
       const sheet = databaseSheet_(name);
       const expected = HV_SCHEMA[name];

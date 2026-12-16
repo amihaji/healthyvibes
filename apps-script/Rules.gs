@@ -110,7 +110,7 @@ function usedCapacity_(poolId, orders, type) {
     if (['PREPARING', 'COMMITTED'].indexOf(order.transactionState) < 0) {
       return sum;
     }
-    if (order.fulfillment === 'CANCELLED' && !order.preparedAt) {
+    if (['CANCELLED','EXPIRED'].includes(order.fulfillment) && !order.preparedAt) {
       return sum;
     }
     const snapshot = JSON.parse(order.snapshotJson);
