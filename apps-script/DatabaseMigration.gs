@@ -123,6 +123,9 @@ function inspectDatabaseTables_(findSheet, migrating) {
         keys[name].add(key);
         fields.forEach(function (field) {
           const value = row[headers.indexOf(field)];
+          // Aset toko disimpan oleh Files.gs dengan penanda STORE, tanpa pesanan.
+          if (name==='Files' && field==='productId' && value==='STORE' &&
+              row[headers.indexOf('kind')]==='PRODUK' && row[headers.indexOf('orderId')]==='') return;
           if (value !== '') { references[name][field].add(String(value)); }
         });
       });

@@ -613,3 +613,23 @@ test('R05 semua tahap pengiriman, dua produk dan sinkronisasi berulang',()=>{
   assert.throws(()=>c.labelStokR05_('UNKNOWN'));
  });
 });
+test('R05.1 aset STORE tidak memutus relasi Files saat migrasi',()=>{
+ const f=r04Fixture(),c=f.context;
+ c.withLock_(()=>{
+  for(let i=0;i<3;i++) c.append_('Files',{kind:'PRODUK',productId:'STORE',uploadedBy:'100001'});
+  c.validateFresh_();
+ });
+ c.upgradeHealthyVibesR05();
+ c.withLock_(()=>{
+  c.validateFresh_();
+  assert.equal(c.rows_('Files').filter(r=>r.productId==='STORE').length,3);
+ });
+});
+for(const [field,record] of [['productId',{productId:'999999'}],['uploadedBy',{uploadedBy:'999999'}],['productId',{kind:'STRUK'}]]){
+ test('R05.1 tetap menolak relasi rusak '+JSON.stringify(record),()=>{
+ const f=r04Fixture(),c=f.context;
+ c.withLock_(()=>{
+  c.append_('Files',{kind:'PRODUK',productId:'STORE',uploadedBy:'100001',...record});
+  assert.throws(()=>c.validateFresh_(),new RegExp('Files.*'+field));
+ });});
+}

@@ -80,7 +80,7 @@ function validateFresh_() {
   const report = inspectDatabaseTables_(databaseSheet_,true);
   Object.keys(report).forEach(name=>{
     const missing = report[name].missingReferenceKeys || {};
-    if (Object.keys(missing).some(key=>missing[key])) throw new Error('Relasi putus di '+name);
+    if (Object.keys(missing).some(key=>missing[key])) throw new Error('Relasi putus di '+name+' ('+Object.keys(missing).filter(k=>missing[k]).map(k=>k+' = '+missing[k]).join(', ')+')');
   });
   if (!rows_('Users').some(u=>u.role==='Admin' && active_(u.active))) throw new Error('Admin belum aktif.');
   const pools = {};
