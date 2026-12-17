@@ -262,3 +262,32 @@ body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
  #app #admin-body table :is(th,td){font-size:11px;padding-inline:6px}
  #app #admin-body .users-table .action-icon{width:30px;min-width:30px;flex-basis:30px}
 }
+
+/* R05.9 • Batasi gulir horizontal pada pembungkus tabel admin. */
+@media(max-width:767px), (max-width:1050px) and (max-height:520px) and (pointer:coarse){
+ html:has(body.n-admin),body.n-admin{overflow-x:clip;overscroll-behavior-x:none}
+ body.n-admin #app,body.n-admin #app :is(.admin-layout,.admin-navigation,.admin-toolbar,.admin-menu-toggle,#admin-body,#order-list,.panel){
+  box-sizing:border-box;min-inline-size:0;max-inline-size:100%;inline-size:100%
+ }
+ body.n-admin #app .admin-layout{align-items:stretch}
+ body.n-admin #app :is(.admin-navigation,.admin-menu-toggle){touch-action:pan-y pinch-zoom}
+ body.n-admin #app .admin-menu-title{min-width:0;overflow-wrap:anywhere}
+ body.n-admin #app .admin-menu-toggle>.ui-icon{flex:none}
+ body.n-admin #app #admin-body :is(.table-wrap,.hv-backup-list){
+  contain:inline-size;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;
+  overflow:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y pinch-zoom
+ }
+ #app #admin-body table tbody td{font-size:clamp(10px,2.65vw,11.5px);padding-inline:6px}
+ #app #admin-body table thead th{font-size:clamp(10.5px,2.8vw,12px);padding-inline:6px}
+ #app #admin-body table .record-action-cell{padding-inline:4px}
+ #app #admin-body table .n-thumb{width:28px;height:28px;margin-right:4px}
+ #app #admin-body .panel>.d-flex{flex-wrap:wrap}
+}
+@media(max-width:767px){
+ body.n-admin .hv-bottom-nav{
+  position:fixed;inset-inline:0;bottom:0;width:auto;min-width:0;max-width:100%;
+  padding-inline:max(3px,env(safe-area-inset-left)) max(3px,env(safe-area-inset-right));
+  grid-template-columns:none;grid-auto-columns:minmax(0,1fr);touch-action:pan-y pinch-zoom
+ }
+ body.n-admin .hv-bottom-nav button{min-width:0;overflow-wrap:anywhere}
+}
