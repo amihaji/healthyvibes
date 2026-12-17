@@ -305,6 +305,10 @@ function customerOrder_(order) {
     'fulfillment', 'preparedAt'
   ]);
   Object.assign(result, orderAmounts_(order));
+  if (order.receipt === 'DELIVERY') {
+    const delivery = rows_('Shipping').find(row => row.orderId === order.id);
+    if (delivery) Object.assign(result, publicRecord_(delivery, ['courier','tracking']));
+  }
   result.accountOwned = !!order.customerId;
   result.items = JSON.parse(order.snapshotJson).items.map(function (item) {
     return publicRecord_(item, ['name', 'quantity', 'unitPrice']);

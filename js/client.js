@@ -450,7 +450,7 @@
       '<p class="small text-secondary">Pilih layanan pengiriman saat Checkout; ongkir masuk total pembayaran. ' +
       'Keranjang belum menahan stok.</p>' +
       '<button class="btn btn-primary w-100" id="checkout-button" type="button"' +
-      (!summary.lines.length || state.catalog?.settings?.ordersEnabled !== 'true' ? ' disabled' : '') + '>' + buttonLabel('cart', 'Lanjut Checkout') + '</button>';
+      (!summary.lines.length || (state.type === 'PREORDER' && !state.catalog?.schedule?.times?.length) || state.catalog?.settings?.ordersEnabled !== 'true' ? ' disabled' : '') + '>' + buttonLabel('cart', 'Lanjut Checkout') + '</button>';
   }
 
   // Menampilkan banner, pilihan jenis pesanan, pencarian produk, dan keranjang.
@@ -475,7 +475,7 @@
       '" data-type="DIRECT" type="button">' + buttonLabel('cart', 'Pesanan Langsung') + '</button>' +
       '<button class="btn ' + (state.type === 'PREORDER' ? 'btn-green' : 'btn-outline-dark') +
       '" data-type="PREORDER" type="button">' + buttonLabel('calendar', 'Preorder Besok') + '</button></div>' +
-      '<div class="alert alert-warning small">Preorder sampai 17.00 WITA; ' +
+      '<div class="alert alert-warning small">' + (state.catalog?.schedule?.times?.length ? '' : 'Jadwal tidak tersedia. ') + 'Preorder sampai 17.00 WITA. ' +
       'pembayaran maksimal 18.00 WITA. ' +
       (state.catalogLoading || state.catalogError || catalog.settings.ordersEnabled === 'true'
         ? '' : 'Toko belum membuka pemesanan.') +
@@ -689,6 +689,9 @@
       throw new Error('Tunggu harga dan stok terbaru sebelum checkout.');
     }
     if (state.catalog?.settings?.ordersEnabled !== 'true') throw new Error('Toko belum membuka pemesanan.');
+    if (state.type === 'PREORDER' && !state.catalog?.schedule?.times?.length) {
+      throw new Error('Jadwal preorder tidak tersedia. Periksa jam layanan dan batas 17.00 WITA.');
+    }
     if (!cartLines().length) {
       throw new Error('Tambahkan produk terlebih dahulu.');
     }
@@ -776,16 +779,16 @@
         ...(cash ? [['PICKUP_CASH', 'Bayar saat diambil']] : [])
       ], recipient.paymentMethod || 'TRANSFER') +
         field('Kode voucher (opsional)', 'voucherCode', recipient.voucherCode, 'text', false) +
-        '<p class="text-secondary">' + safe(state.catalog.settings.bankInstructions) + '</p>' +
+        '<p id="bank-help" class="text-secondary">' + safe(state.catalog.settings.bankInstructions) + '</p>' +
         '<div id="qris-image"></div>' +
-        '<p>Upload bukti transfer dilakukan setelah nomor pesanan terbit. ' +
+        '<p id="cash-help" hidden>Bayar tunai saat mengambil pesanan di toko.</p><p id="proof-help">Upload bukti transfer dilakukan setelah nomor pesanan terbit. ' +
         'Bukti foto tidak otomatis melunasi pesanan.</p>';
     } else {
       content = '<h2 class="h5">Tinjau Pesanan</h2><p>' + safe(recipient.name) +
-        ' | ' + safe(recipient.phone) + '</p><p>' + safe(recipient.receipt) +
+        ' | ' + safe(recipient.phone) + '</p><p>' + safe(recipient.receipt === 'PICKUP' ? 'Ambil sendiri di toko' : 'Diantar ke alamat') +
         ' | ' + safe(dateText(schedule.date) + ' ' + recipient.time) + ' WITA</p>' +
-        '<p>' + safe(recipient.address || state.catalog.settings.address) + '</p>' +
-        '<p>Pembayaran: ' + safe(recipient.paymentMethod) + '</p>' +
+        '<p>' + safe(recipient.receipt === 'PICKUP' ? state.catalog.settings.address || 'Toko' : recipient.address) + '</p>' +
+        '<p>Pembayaran: ' + safe(({PICKUP_CASH:'Tunai saat diambil',TRANSFER:'Transfer bank'})[recipient.paymentMethod] || recipient.paymentMethod) + '</p>' +
         '<div class="alert alert-info small">Total pembayaran sudah mencakup biaya pengiriman yang dipilih, ' +
         'jika pesanan diantar. Periksa penerima, alamat, jadwal, dan nominal sebelum membuat pesanan.</div>' +
         '<label class="d-flex gap-2"><input name="acceptPolicy" type="checkbox" required>' +
@@ -822,6 +825,24 @@
       '<p class="small mt-3">' + (state.quote ? 'Harga sudah diperiksa oleh toko.' : 'Perkiraan, harga akan diperiksa sebelum pesanan dibuat.') +
       '</p></aside></div>';
     if (step === 1) { updateCheckoutDelivery(document.getElementById('checkout-form')); }
+    if (step === 3) {
+      const form = document.getElementById('checkout-form');
+      const consent = form.elements.acceptPolicy;
+      const syncConsent = () => { form.querySelector('[type=submit]').disabled = !consent.checked; };
+      consent.addEventListener('change', syncConsent);
+      syncConsent();
+    }
+    if (step === 2) {
+      const method = document.getElementById('checkout-form').elements.paymentMethod;
+      function showPaymentHelp() {
+        document.getElementById('bank-help').hidden = method.value !== 'TRANSFER';
+        document.getElementById('qris-image').hidden = method.value !== 'QRIS';
+        document.getElementById('proof-help').hidden = method.value === 'PICKUP_CASH';
+        document.getElementById('cash-help').hidden = method.value !== 'PICKUP_CASH';
+      }
+      method.addEventListener('change', showPaymentHelp);
+      showPaymentHelp();
+    }
     if (step === 2 && state.catalog.settings.qrisFileId) {
       rpc('storeAsset', { asset: 'qrisFileId' }).then(function (photo) {
         const holder = document.getElementById('qris-image');
@@ -936,7 +957,7 @@
       '<strong class="order-status-title">' + (order.fulfillment === 'EXPIRED' ? 'Tidak ditagih' : order.paymentStatus === 'PAID' ? 'Lunas' : 'Belum lunas') +
       '</strong><p class="small mb-0">' + (order.fulfillment === 'EXPIRED' ? 'Hubungi toko jika sudah transfer.' : order.paymentStatus === 'PAID'
         ? 'Pembayaran sudah diverifikasi oleh toko.'
-        : 'Pembayaran belum diverifikasi toko. Unggah bukti transfer tidak otomatis membuat pesanan lunas.') +
+        : order.paymentMethod === 'PICKUP_CASH' ? 'Bayar tunai saat mengambil pesanan di toko.' : 'Pembayaran belum diverifikasi toko. Unggah bukti transfer tidak otomatis membuat pesanan lunas.') +
       '</p></div></div>' +
       (!cancelled && current >= 0 ? '<ol class="order-progress" aria-label="Urutan tahap pesanan">' +
         stages.map(function (stage, index) {
@@ -954,7 +975,10 @@
     return '<p>Total produk: ' + rupiah(order.productTotal == null ? order.total : order.productTotal) + '</p>' +
       (order.shippingIncluded ? '<p>Pengiriman ' + safe(order.shippingProvider) + ': ' + rupiah(order.shippingFee) + '</p>'
         : order.receipt === 'DELIVERY' ? '<p class="small">Pesanan lama: tagihan tersimpan belum termasuk biaya pengiriman.</p>' : '') +
-      '<h3 class="h5">Total pembayaran: ' + rupiah(order.total) + '</h3>';
+      (order.fulfillment === 'EXPIRED' ? '<p>Nilai pesanan awal ' + rupiah(order.total) + '</p><h3 class="h5">Tagihan aktif Rp 0</h3>' :
+      '<h3 class="h5">Total pembayaran: ' + rupiah(order.total) + '</h3>') +
+      (order.courier ? '<p>Kurir ' + safe(order.courier) + '</p>' : '') +
+      (order.tracking ? '<p class="text-break">Pelacakan ' + safe(order.tracking) + '</p>' : '');
   }
 
   // Status tanda terima selalu terlihat; input baru aktif pada tahap penerimaan.
@@ -1048,10 +1072,11 @@
       }).join('') + '</tbody></table></div>' +
       '<p>Potongan voucher: ' + rupiah(order.voucherDiscount || 0) + '</p>' +
       orderCharges(order) +
-      '<p class="small">Batas pembayaran: ' + (order.paymentDeadline
+      (order.paymentStatus === 'PAID' || ['EXPIRED','CANCELLED','COMPLETED'].includes(order.fulfillment) ? '' :
+        order.paymentMethod === 'PICKUP_CASH' ? '<p>Tunai saat diambil</p>' :
+        '<p class="small">Batas pembayaran: ' + (order.paymentDeadline
         ? safe(dateTimeText(order.paymentDeadline)) + ' WITA'
-        : 'Sebelum dikirim; pesanan langsung ambil dapat dibayar saat diambil.') +
-      '</p></section>' +
+        : 'Sebelum dikirim; pesanan langsung ambil dapat dibayar saat diambil.') + '</p>') + '</section>' +
       '<section class="order-section"><h2 class="h5">Dokumen Pesanan</h2>' +
       '<p class="small">Pesanan ini tersimpan di akun Anda.</p>' +
       '<div class="d-flex gap-2 flex-wrap justify-content-center">' +
@@ -1059,7 +1084,7 @@
       '<button class="btn btn-outline-dark btn-sm" data-nav="status" type="button">' +
       buttonLabel('orders', 'Pesanan Saya') + '</button>' +
       '</div></section>' +
-      (order.paymentStatus !== 'PAID' && !['EXPIRED', 'CANCELLED', 'COMPLETED'].includes(order.fulfillment)
+      (order.paymentMethod !== 'PICKUP_CASH' && order.paymentStatus !== 'PAID' && !['EXPIRED', 'CANCELLED', 'COMPLETED'].includes(order.fulfillment)
         ? '<form id="proof-form" class="order-section">' +
       '<h2 class="h5">Bukti Pembayaran</h2>' +
       '<p class="small">Setelah transfer, unggah bukti agar toko dapat memeriksa pembayaran Anda.</p>' +
@@ -1286,10 +1311,10 @@
   const reportColumns = [
     ['nomor', 'Nomor Pesanan'], ['waktuWita', 'Waktu Wita'],
     ['jenis', 'Jenis Pesanan'], ['penerimaan', 'Cara Penerimaan'],
-    ['produk', 'Nama Produk'], ['subtotal', 'Subtotal'], ['voucher', 'Voucer'],
+    ['produk', 'Nama Produk'], ['subtotal', 'Subtotal'], ['voucher', 'Voucher'],
     ['produkSetelahDiskon', 'Harga Setelah Diskon'], ['pengiriman', 'Jenis Pengiriman'],
     ['ongkirDalamTagihan', 'Biaya Ongkir'], ['tagihan', 'Total Harga'],
-    ['pembayaran', 'Transfer Pembayaran'], ['status', 'Status Pesanan']
+    ['pembayaran', 'Pembayaran Diterima'], ['status', 'Status Pesanan']
   ];
   function reportDisplayValue(row, key) {
     const value = row[key] ?? '';
@@ -1479,7 +1504,7 @@
         const contact = state.user.role === 'Viewer' ? '-' : safe(phone);
         return '<tr><td>' + safe(order.id) + '</td><td>' + safe(order.name || '-') +
           '</td><td>' + contact + '</td><td>' + safe(dateText(order.date) + ' ' + order.time) + '</td><td>' + rupiah(order.total) +
-          '</td><td>' + safe(paymentLabel(order.paymentStatus) + ' / ' + fulfillmentLabel(order.fulfillment)) +
+          '</td><td>' + safe((order.fulfillment === 'EXPIRED' ? 'Tidak ditagih' : paymentLabel(order.paymentStatus)) + ' / ' + fulfillmentLabel(order.fulfillment)) +
           '</td><td class="record-action-cell">' + iconButton('eye', 'Lihat detail pesanan ' + order.id,
             'data-order="' + safe(order.id) + '"', 'Detail') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
@@ -1517,13 +1542,13 @@
             ? 'Lihat Struk' : file.kind === 'TANDATERIMA' ? 'Lihat Tanda Terima' : 'Lihat ' + file.kind) + '</button>';
       }).join('') + '<button class="btn btn-green" data-invoice="' + safe(id) +
       '" type="button">' + buttonLabel('download', 'Invoice PDF') + '</button></div><hr>' : '') +
-      (order.fulfillment !== 'EXPIRED' && canManageMaster('Pesanan') ? '<form id="order-action-form" data-id="' + safe(id) + '">' +
+      (!['EXPIRED','COMPLETED','CANCELLED'].includes(order.fulfillment) && canManageMaster('Pesanan') ? '<form id="order-action-form" data-id="' + safe(id) + '">' +
       '<h2 class="h5">Tindakan Admin</h2>' +
       selectField('Tindakan', 'action', [
         ['', 'Pilih tindakan terlebih dahulu'],
-        ['verifyPayment', 'Verifikasi pembayaran dari transaksi masuk'],
+        ['verifyPayment', order.paymentMethod === 'PICKUP_CASH' ? 'Catat pembayaran tunai' : 'Verifikasi pembayaran dari transaksi masuk'],
         ['fulfillment', 'Ubah tahap pesanan'],
-        ['shipping', 'Catat kurir dan pelacakan']
+        ...(order.receipt === 'DELIVERY' ? [['shipping', 'Catat kurir dan pelacakan']] : [])
       ], '') +
       '<p id="order-action-help" class="order-notice small" role="status" aria-live="polite">' +
       'Pilih tindakan untuk melihat kegunaannya dan mengaktifkan isian yang diperlukan.</p>' +
@@ -1535,11 +1560,11 @@
       ], '', true) +
       field('Nominal pembayaran pesanan', 'amount', '', 'number', false, true) +
       field('Referensi transaksi pembayaran', 'reference', '', 'text', false, true) +
-      field('Nama kurir', 'courier', '', 'text', false, true) +
-      field('Nomor/link pelacakan', 'tracking', '', 'text', false, true) + '</div>' +
+      (order.receipt === 'DELIVERY' ? '' : '<div hidden>') + field('Nama kurir', 'courier', '', 'text', false, true) +
+      field('Nomor/link pelacakan', 'tracking', '', 'text', false, true) + (order.receipt === 'DELIVERY' ? '' : '</div>') + '</div>' +
       '<div id="order-action-result" role="status" aria-live="polite"></div>' +
       '<div class="d-flex justify-content-center"><button class="btn btn-primary btn-sm" type="submit" disabled>' +
-      buttonLabel('check', 'Jalankan Tindakan') + '</button></div></form><hr>' : ''));
+      buttonLabel('check', 'Jalankan Tindakan') + '</button></div></form><hr>' : '<div id="order-action-result" role="status"></div>'));
   }
 
   // Setiap tindakan menentukan isian aktif, kewajiban isian, dan petunjuk penggunaan.
@@ -1566,6 +1591,13 @@
     const action = form.elements.action.value;
     const rule = orderActionRules(action);
     const order = state.admin.tables.Orders.find(function (row) { return row.id === form.dataset.id; });
+    if (action === 'verifyPayment' && order.paymentMethod === 'PICKUP_CASH') rule.help = 'Catat setelah uang tunai diterima. Masukkan nominal dan nomor bukti kas unik.';
+    if (action === 'fulfillment' && order.receipt === 'PICKUP') {
+      rule.help = 'Siapkan pesanan untuk diambil. Selesaikan setelah pembayaran lunas dan pelanggan mengunggah tanda terima.';
+      if (order.type === 'PREORDER' && order.fulfillment === 'READY' && order.date > new Date(Date.now()+28800000).toISOString().slice(0,10)) {
+        rule.help += ' Jadwal pengambilan masih di hari berikutnya. Pastikan produk benar-benar diserahkan lebih awal.';
+      }
+    }
     const shipping = (state.admin.tables.Shipping || []).find(function (row) { return row.orderId === order.id; });
     const fields = ['status', 'amount', 'reference', 'courier', 'tracking'];
     fields.forEach(function (name) {
@@ -1970,7 +2002,14 @@
   // Mengunduh laporan Excel berisi lembar Pesanan dan Ringkasan.
   async function exportXlsx() {
     await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
-    const rows = reportDisplayRows().map(function (row) {
+    const rows = reportDisplayRows().map(function (row, index) {
+      // Nilai uang tetap angka agar dapat dijumlahkan di Excel.
+      reportColumns.forEach(function ([key, label]) {
+        if (['subtotal','voucher','produkSetelahDiskon','ongkirDalamTagihan','tagihan','pembayaran'].includes(key)) {
+          const raw = state.report.rows[index][key];
+          if (raw != null && raw !== '' && Number.isFinite(Number(raw))) row[label] = Number(raw);
+        }
+      });
       const result = {};
       Object.keys(row).forEach(function (key) {
         const value = row[key];

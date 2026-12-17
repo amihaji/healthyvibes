@@ -402,6 +402,12 @@ function adminSummary_() {
   const productTotals = new Map();
   const preorderTotals = new Map();
   const today = clock_().date;
+  // Gunakan kategori saat transaksi, sama dengan filter laporan.
+  const historical = new Map();
+  orders.forEach(function (order) {
+    const snapshot = JSON.parse(order.snapshotJson || '{}');
+    historical.set(order.id, new Map((snapshot.items || []).map(item => [item.productId,item.categoryId])));
+  });
   const validOrders = new Map(orders.filter(function (order) {
     return order.fulfillment !== 'CANCELLED';
   }).map(function (order) { return [order.id, order]; }));
@@ -409,7 +415,7 @@ function adminSummary_() {
     const order = validOrders.get(item.orderId);
     if (!order) { return; }
     const product = byProduct.get(item.productId);
-    const categoryId = product ? product.categoryId : '';
+    const categoryId = historical.get(order.id).get(item.productId) || (product ? product.categoryId : '');
     const category = byCategory.get(categoryId) || 'Kategori tidak diketahui';
     const amount = Number(item.subtotal) || 0;
     const quantity = Number(item.quantity) || 0;
@@ -515,7 +521,7 @@ function report_(user, data) {
 
 function saveShipping_(user, data) {
   const order = rows_('Orders').find(function (row) { return row.id === data.orderId; });
-  if (!order || order.fulfillment==='EXPIRED' || order.receipt !== 'DELIVERY') {
+  if (!order || ['EXPIRED','CANCELLED','COMPLETED'].includes(order.fulfillment) || order.receipt !== 'DELIVERY') {
     throw new Error('Bukan pesanan antar.');
   }
   const old = rows_('Shipping').find(function (row) { return row.orderId === order.id; });

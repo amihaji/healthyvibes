@@ -49,7 +49,7 @@ function upload_(user, data, customer) {
     order = customer ? accountOrderAccess_(customer, data) : user
       ? rows_('Orders').find(function (row) { return row.id === data.orderId; })
       : accountOrderAccess_(null, data);
-    if (!order || ['CANCELLED','EXPIRED'].includes(order.fulfillment)) {
+    if (!order || order.paymentMethod === 'PICKUP_CASH' || order.paymentStatus === 'PAID' || ['CANCELLED','EXPIRED','COMPLETED'].includes(order.fulfillment)) {
       throw new Error('Bukti transfer tidak dapat diunggah.');
     }
   } else if (kind === 'TANDATERIMA') {
@@ -145,10 +145,11 @@ function escapeHtml_(value) {
 
 // Invoice menggunakan snapshot harga. Invoice bukan bukti pembayaran lunas.
 function invoice_(order) {
-  if (order.invoiceFileId) {
-    return DriveApp.getFileById(order.invoiceFileId);
-  }
-  const name = 'NO-' + order.id + '.pdf';
+  // Simpan versi per status. Arsip PDF lama tidak ditimpa.
+  const closed = ['EXPIRED','CANCELLED'].includes(order.fulfillment);
+  const paid = order.paymentStatus === 'PAID';
+  const label = closed ? (order.fulfillment === 'EXPIRED' ? 'KEDALUWARSA' : 'DIBATALKAN') : paid ? 'LUNAS' : 'BELUM LUNAS';
+  const name = 'NO-' + order.id + '-R06-' + label.replace(/ /g, '-') + '.pdf';
   const matches = folder_('INVOICE').getFilesByName(name);
   let file;
   if (matches.hasNext()) {
@@ -176,13 +177,15 @@ function invoice_(order) {
       (amounts.shippingIncluded ? '<p>Pengiriman ' + escapeHtml_(amounts.shippingProvider) +
         ': Rp ' + amounts.shippingFee + '</p>'
         : order.receipt === 'DELIVERY' ? '<p>Pesanan lama: tagihan tersimpan belum termasuk biaya pengiriman.</p>' : '') +
-      '<h3>Total pembayaran: Rp ' + order.total + '</h3>' +
+      '<p>Nilai pesanan awal Rp ' + Number(order.total) + '</p>' +
+      '<h2>' + label + '</h2><h3>Tagihan aktif Rp ' + (closed || paid ? 0 : Number(order.total)) + '</h3>' +
+      (closed ? '<p>Jangan lakukan pembayaran untuk pesanan ini.</p>' : '') +
       '<p>Invoice bukan bukti pembayaran. Verifikasi manual dari transaksi masuk.</p>' +
       '</body></html>';
     const pdf = Utilities.newBlob(html, 'text/html', 'invoice.html').getAs('application/pdf');
     file = folder_('INVOICE').createFile(pdf.setName(name));
   }
-  patch_('Orders', order, { invoiceFileId: file.getId() });
+  if (order.invoiceFileId !== file.getId()) patch_('Orders', order, { invoiceFileId: file.getId() });
   return file;
 }
 

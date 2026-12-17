@@ -1427,7 +1427,7 @@ test('Retry pesanan mempertahankan nomor lama tanpa mengambil urutan baru', func
   assert.throws(() => context.createOrder_(data), /akun Konsumen/);
   assert.throws(() => context.createOrder_(data, { id: 'other', role: 'Konsumen' }), /data berbeda/);
   assert.equal(properties.size, 0);
-  assert.ok(source('apps-script/Files.gs').includes("const name = 'NO-' + order.id + '.pdf';"));
+  assert.ok(source('apps-script/Files.gs').includes("const name = 'NO-' + order.id + '-R06-'"));
 });
 
 test('Pembuatan pesanan menyimpan nomor baru dan retry tidak menaikkan counter', function () {
@@ -2045,10 +2045,10 @@ test('Invoice dan laporan merinci ongkir dari snapshot tanpa mengubah jumlah pem
   context.folder_ = () => ({ getFilesByName: () => ({ hasNext: () => false }),
     createFile: () => ({ getId: () => 'invoice-id' }) });
   context.invoice_(tables.Orders[0]);
-  assert.equal(pdfName, 'NO-' + customer.id + '.pdf');
+  assert.equal(pdfName, 'NO-' + customer.id + '-R06-BELUM-LUNAS.pdf');
   assert.ok(html.includes('Total produk: Rp 45000'));
   assert.ok(html.includes('Pengiriman Gojek: Rp 10000'));
-  assert.ok(html.includes('Total pembayaran: Rp 55000'));
+  assert.ok(html.includes('Tagihan aktif Rp 55000'));
   assert.ok(!html.includes('Pembatalan'));
   context.verifyPayment_({ id: 'admin1' }, { orderId: customer.id, amount: 55000, reference: 'BANK-1' });
   const report = context.report_({ role: 'Admin' }, {});
@@ -3479,4 +3479,47 @@ test('Daftar backup hanya menawarkan catatan selesai dengan manifest yang cocok'
   assert.equal(context.listBackups_({query:'2099'}).total, 0);
   assert.ok(source('apps-script/Api.gs').includes("listBackups: ['Admin']"));
   assert.ok(source('js/client.js').includes("data.confirmation = 'RESTORE KE STAGING'"));
+});
+
+test('R06 PDF lama tidak dipakai setelah kedaluwarsa atau lunas', () => {
+ const {context:c,tables,data}=shippingContext();
+ c.createOrder_(data);
+ const o=tables.Orders[0], cache=new Map();
+ let html;
+ c.Utilities={newBlob:text=>{html=text;return {getAs:()=>({setName:name=>({name})})}}};
+ c.folder_=()=>({getFilesByName:name=>({hasNext:()=>cache.has(name),next:()=>cache.get(name)}),
+ createFile:blob=>{const file={getId:()=>blob.name,html};cache.set(blob.name,file);return file}});
+ o.invoiceFileId='lama';
+ const first=c.invoice_(o);
+ assert.match(first.html,/Tagihan aktif Rp 55000/);
+ assert.equal(c.invoice_(o),first);
+ o.fulfillment='EXPIRED';
+ const expired=c.invoice_(o);
+ assert.match(expired.html,/KEDALUWARSA/);assert.match(expired.html,/Tagihan aktif Rp 0/);
+ assert.equal(o.total,55000);
+ o.fulfillment='NEW';o.paymentStatus='PAID';
+ const paid=c.invoice_(o);
+ assert.match(paid.html,/<h2>LUNAS/);assert.match(paid.html,/Tagihan aktif Rp 0/);
+ assert.equal(cache.size,3);
+});
+for(const props of [{paymentMethod:'PICKUP_CASH'},{paymentStatus:'PAID'},{fulfillment:'EXPIRED'},{fulfillment:'COMPLETED'}]){
+ test('R06 tolak struk '+JSON.stringify(props),()=>{
+ const {context:c,tables,data,driveFiles}=namedUploadContext('STRUK');
+ Object.assign(tables.Orders[0],props);
+ assert.throws(()=>c.upload_(null,data,{id:'customer'}),/tidak dapat diunggah/);
+ assert.equal(driveFiles.length,0);
+ });
+}
+test('R06 pelanggan hanya menerima kurir pesanan miliknya',()=>{
+ const {context:c,tables,data}=shippingContext();
+ c.createOrder_(data);
+ Object.assign(tables.Shipping[0],{courier:'Kurir A',tracking:'A123'});
+ tables.Shipping.unshift({orderId:'lain',courier:'B',tracking:'private'});
+ const order=c.customerOrder_(tables.Orders[0]);
+ assert.equal(order.courier,'Kurir A');assert.equal(order.tracking,'A123');
+});
+test('R06 kategori lama mengikuti snapshot ketika produk dipindah',()=>{
+ const c=adminContext({Orders:[{id:'a',transactionState:'COMMITTED',fulfillment:'NEW',snapshotJson:JSON.stringify({items:[{productId:'p',categoryId:'lama'}]})}],Payments:[],Categories:[{id:'lama',name:'Snack'},{id:'baru',name:'Drink'}],Products:[{id:'p',categoryId:'baru'}],OrderItems:[{orderId:'a',productId:'p',quantity:1,subtotal:100}]},[]);
+ c.clock_=()=>({date:'2026-12-17'});
+ assert.equal(c.adminSummary_().byCategory[0].name,'Snack');
 });
