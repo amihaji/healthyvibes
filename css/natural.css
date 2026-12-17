@@ -241,7 +241,6 @@ body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
 }
 /* Foto wafel dan teh dari pemilik toko */
 #app .shop-hero:after{mask-image:linear-gradient(90deg,transparent,#000 20%);background-position:center}
-#app .shop-hero{background:linear-gradient(120deg,#f3e9cb,#f9dec2)}
 #app .hero-copy{width:42%;max-width:42%}
 #app .shop-hero h1{font-size:clamp(24px,3.1cqw,41px)}
 @media(max-width:767px){
