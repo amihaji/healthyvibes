@@ -28,7 +28,7 @@
    hero.dataset.ready='1';
    const pdf=q('.hero-action');
    // Pertahankan tautan asli, termasuk target PDF dan perlindungan tab baru.
-   hero.innerHTML='<div class="hero-copy"><span>Segar &amp; Sehat</span><h1 id="shop-title">Pilihan Terbaik<br>untuk Hidup Sehat</h1><p>Fresh • Healthy • Delicious</p></div>';
+   hero.innerHTML='<div class="hero-copy"><span>Healthy Vibes Pilihan Sehat</span><h1 id="shop-title">Dibuat dengan sepenuh hati, <br>dinikmati setiap hari</h1><p>Pesan langsung atau rencanakan cemilan Anda untuk besok</p></div>';
    pdf.textContent='Lihat Katalog';
    pdf.setAttribute('aria-label','Lihat Katalog (PDF, tab baru)');
    q('.hero-copy',hero).append(pdf);

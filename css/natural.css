@@ -224,3 +224,29 @@ body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
 }
 @media(max-width:374px){.n-expand:after{display:none}}
 @media(max-width:305px){#app .n-row{grid-template-columns:1fr 1fr}}
+/* R05.4 • Gambar mandiri, tanpa potongan teks mockup. */
+#app .shop-hero{background:linear-gradient(155deg,#e4e8bd,#fcf0d6);container-type:inline-size;padding:3.5%;min-height:clamp(288px,33vw,520px)}
+#app .shop-hero:after{background:url(../image/hv-waffle055.webp) 50% 50%/cover no-repeat;transform:none;aspect-ratio:auto;width:64%;height:100%;mask-image:linear-gradient(90deg,transparent,#000 32%)}
+#app .hero-copy{max-width:45%;width:45%}
+#app .shop-hero h1{font-size:clamp(26px,3.55cqw,45px);line-height:1.08;text-wrap:balance;margin:14px 0}
+#app .hero-copy p{font-size:clamp(14px,1.55cqw,18px);line-height:1.45;max-width:90%;text-wrap:pretty}
+#app .hero-copy>span{font-weight:600}
+@media(max-width:767px){
+ #app .shop-hero{padding:5% 5% 0;min-height:0}
+ #app .hero-copy{max-width:100%;width:100%;padding-bottom:55cqw}
+ #app .shop-hero h1{font-size:clamp(20px,6.2cqw,33px);max-width:94%;margin:10px 0}
+ #app .hero-copy p{font-size:clamp(13px,3.6cqw,16px);max-width:82%;margin-bottom:10px}
+ #app .shop-hero:after{inset:auto 0 0 auto;width:94%;height:auto;aspect-ratio:1.5;mask-image:linear-gradient(transparent,black 19%),linear-gradient(90deg,transparent,black 25%);mask-composite:intersect}
+ #app .hero-action{font-size:12px;padding:9px 13px}
+}
+/* Foto wafel dan teh dari pemilik toko */
+#app .shop-hero:after{mask-image:linear-gradient(90deg,transparent,#000 20%);background-position:center}
+#app .shop-hero{background:linear-gradient(120deg,#f3e9cb,#f9dec2)}
+#app .hero-copy{width:42%;max-width:42%}
+#app .shop-hero h1{font-size:clamp(24px,3.1cqw,41px)}
+@media(max-width:767px){
+ #app .hero-copy{width:100%;max-width:100%;padding-bottom:54cqw}
+ #app .shop-hero:after{width:100%;aspect-ratio:2048/1143;mask-image:linear-gradient(transparent,black 23%);background-size:contain}
+ #app .shop-hero h1{font-size:clamp(20px,6.2cqw,33px)}
+}
+@media(min-width:768px){#app .shop-hero:after{background-position:78% center}#app .shop-hero{min-height:clamp(270px,30vw,480px)}}
