@@ -360,3 +360,31 @@ body :is(#app,dialog) :is(input,textarea)::placeholder{font-size:inherit}
 @media(max-width:767px){
  body #app .n-row :is(.btn,.n-expand){font-size:var(--hv-compact)}
 }
+
+/* R05.11 | Katalog ringkas dan urutan dashboard khusus HP */
+@media(max-width:767px),(max-width:1050px) and (max-height:520px) and (pointer:coarse){
+ body #app .hv-category-pills{gap:5px;padding-block:3px}
+ body #app .hv-category-pills .hv-category-pill{
+  font-size:.6875rem;line-height:1.2;padding:5px 9px;min-height:30px;flex:none
+ }
+ body #app .n-row :is(.btn,.n-expand){
+  font-size:.65625rem;line-height:1.15;min-height:34px;padding:3px 2px;border-radius:10px
+ }
+ body #app .n-row{margin:7px 0 11px}
+ body #app .n-row .btn .button-text{font-size:inherit}
+ body #app .n-row .n-expand:after{width:4px;height:4px}
+ body #app #products .product-card h2,body #app #products .n-detail{
+  font-size:.75rem;line-height:1.25;min-height:0
+ }
+ body #app #products .product-card .price strong{font-size:.75rem}
+ body #app #products .product-prices del{font-size:.625rem}
+ body #app #products .product-card .price [data-add]{
+  width:28px;height:28px;min-width:28px;min-height:28px;flex:0 0 28px;position:relative
+ }
+ body #app #products .price [data-add]::after{content:"";position:absolute;inset:-5px}
+ body #app #products .price [data-add] svg{width:14px;height:14px}
+ body #app #products .product-card .price{padding:4px 8px 8px}
+ body.n-admin #app:has(.kpis) .admin-toolbar{order:0;margin-bottom:12px!important}
+ body.n-admin #app:has(.kpis) .admin-navigation{order:0;margin:0}
+ body.n-admin #app #admin-body:has(.kpis)>.panel+.panel{margin-top:16px}
+}
