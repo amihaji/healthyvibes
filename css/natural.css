@@ -291,3 +291,72 @@ body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
  }
  body.n-admin .hv-bottom-nav button{min-width:0;overflow-wrap:anywhere}
 }
+
+/* R05.10 | Standar huruf. Satuan rem menghormati ukuran dasar pilihan pengguna. */
+:root{
+ --hv-heading-size:1.75rem; --hv-subheading-size:1.375rem;
+ --hv-menu:1rem; --hv-submenu:.9375rem; --hv-button-size:.9375rem;
+ --hv-label:.9375rem; --hv-input:1rem; --hv-body-size:1rem; --hv-note:.875rem;
+ --hv-compact:.875rem; --hv-product:1.0625rem
+}
+@media(max-width:1050px){
+ :root{
+  --hv-heading-size:1.5rem; --hv-subheading-size:1.25rem;
+  --hv-menu:.9375rem; --hv-submenu:.875rem; --hv-button-size:.875rem;
+  --hv-label:.875rem; --hv-input:.9375rem; --hv-body-size:.9375rem; --hv-note:.8125rem;
+  --hv-compact:.8125rem; --hv-product:1rem
+ }
+}
+@media(max-width:767px),(max-width:1050px) and (max-height:520px) and (pointer:coarse){
+ :root{
+  --hv-heading-size:clamp(1.25rem,5.4vw,1.375rem);
+  --hv-subheading-size:clamp(1.0625rem,4.5vw,1.125rem);
+  --hv-menu:.875rem; --hv-submenu:.8125rem; --hv-button-size:.8125rem;
+  --hv-label:.8125rem; --hv-input:.875rem; --hv-body-size:.875rem; --hv-note:.75rem;
+  --hv-compact:clamp(.6875rem,3vw,.75rem); --hv-product:.875rem
+ }
+}
+body,body dialog{font-size:var(--hv-body-size);line-height:1.5}
+#app h1:not(#shop-title),#app #login-title,#app .admin-toolbar h1,#app .n-welcome h2,#editor-title{
+ font-size:var(--hv-heading-size);font-weight:700;line-height:1.22;overflow-wrap:anywhere
+}
+#app h2,#app .shop-layout h2.h4,#admin-body h2,dialog h3,#confirmation-title{
+ font-size:var(--hv-subheading-size);font-weight:700;line-height:1.3
+}
+#app h3,#app #products .product-card h2,#app #products .price strong{font-size:var(--hv-product);line-height:1.35}
+body :is(#app,dialog,.site-header) :is(.btn:not(.brand,.action-icon),.settings-button,.header-action-text,.header-user,.hv-category-pill,.n-expand){
+ font-size:var(--hv-button-size);line-height:1.32
+}
+body :is(#app,dialog,.site-header) :is(.button-text,.nav-button span,.header-action-text){font-size:inherit}
+body .site-header #site-nav .nav-button,#app .admin-menu-toggle .admin-menu-title,#app .n-grid button{
+ font-size:var(--hv-menu);line-height:1.35;font-weight:600
+}
+#app #admin-navigation .admin-nav .btn,#app .admin-menu-current,#app .steps span{
+ font-size:var(--hv-submenu);line-height:1.35
+}
+#app #admin-navigation .admin-nav .btn .button-text{font-size:inherit}
+body :is(#app,dialog) :is(label,.form-label,.form-check-label,legend){
+ font-size:var(--hv-label);line-height:1.4;font-weight:600
+}
+body :is(#app,dialog) :is(.form-control,.form-select,textarea,select,input:not([type=checkbox],[type=radio],[type=submit],[type=button])){
+ font-size:var(--hv-input);line-height:1.45
+}
+body :is(#app,dialog) :is(input,textarea)::placeholder{font-size:inherit}
+#app :is(.small,.admin-account,.form-text,.kpi small,.n-welcome p),dialog .small{font-size:var(--hv-note)}
+#app .n-row :is(.btn,.n-expand),#app .n-display label{font-size:var(--hv-compact)}
+#app .n-grid button{padding-right:20px;overflow-wrap:anywhere}
+#app .admin-toolbar{flex-wrap:wrap}
+#app .admin-toolbar>div{min-width:0}
+@media(max-width:767px){
+ body .hv-bottom-nav button,#app .steps span,#app .n-grid button{font-size:var(--hv-compact)}
+ #app .n-grid button{padding-right:13px}
+ #app .n-grid button:after{right:4px}
+ #app .n-row .btn,#app .n-row .n-expand{line-height:1.2}
+ #app .admin-toolbar h1{max-width:100%}
+ #app :is(.admin-actions,.product-pagination,.my-orders-toolbar) .btn{font-size:var(--hv-compact)}
+ #app #admin-body .panel>.d-flex{flex-wrap:wrap}
+ #app .steps span{white-space:normal}
+}
+@media(max-width:767px){
+ body #app .n-row :is(.btn,.n-expand){font-size:var(--hv-compact)}
+}
