@@ -109,9 +109,6 @@
      all('tbody tr:not([data-natural])',table).forEach((row,i)=>{
        row.dataset.natural='1';
        [...row.cells].forEach((c,j)=>c.dataset.title=labels[j]||'');
-       if(table.classList.contains('users-table')){
-         const b=document.createElement('button');b.type='button';b.className='n-more';b.textContent='Hak akses';b.setAttribute('aria-expanded','false');row.cells[0].append(b);
-       }
        if(state.adminPage==='Products'){
          const id=q('[data-edit]',row)?.dataset.edit;
          const p=state.admin.tables.Products.find(x=>x.id===id);
@@ -133,7 +130,6 @@
  new MutationObserver(()=>{if(!pending){pending=true;queueMicrotask(()=>{refresh();pending=false})}}).observe(document.body,{childList:true,subtree:true});
  document.addEventListener('click',async e=>{
    const target=e.target.closest('button,.hv-photo-frame');if(!target)return;
-   if(target.matches('.n-more'))target.setAttribute('aria-expanded',target.closest('tr').classList.toggle('expanded'));
    if(target.matches('.n-detail,.hv-photo-frame')&&target.closest('.product-card')){
      const card=target.closest('article');
      showEditor(q('h2',card).textContent,'<div class="n-product">'+q('.hv-photo-frame',card).outerHTML+q('.n-description',card).innerHTML+q('.price',card).outerHTML+'</div>');

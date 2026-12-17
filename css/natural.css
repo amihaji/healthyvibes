@@ -125,15 +125,6 @@ body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
 #app .kpis{grid-template-columns:1fr 1fr}
 #app .n-welcome{padding:5vw 4vw;min-height:36vw}
 #app .n-welcome:after{max-width:100%}
-#app .n-records,#app .n-records tbody,#app .n-records tr:not([hidden]){display:block;width:100%!important;min-width:0!important;table-layout:auto}
-#app .n-records thead{display:none}
-#app .n-records tr{border:1px solid #e2e9df;border-radius:15px;overflow:hidden;margin:10px 0;padding:9px}
-#app .n-records tbody td{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:right!important;white-space:normal;overflow-wrap:anywhere;font-size:13px;padding:5px;width:auto!important;min-width:0!important;max-width:none!important;position:static;border:none;box-shadow:none;background:white}
-#app .n-records td:before{content:attr(data-title);text-align:left;font-size:11px;color:#617169;flex-shrink:0}
-#app .n-records td:first-child{font-weight:bold;color:var(--pine)}
-#app .users-table tr:not(.expanded) td:nth-child(n+9):not(:last-child),#app .panel:has(.users-table)>.text-muted{display:none}
-.n-more{display:inline-block;background:var(--mist);border-radius:14px;padding:5px 8px;font-size:11px}
-#app .users-table-wrap{max-height:none}
 }
 @media(max-width:360px){.n-logo svg,.n-grid button:after{display:none}#app #products .price{padding:4px 6px 8px}#app #products .price strong{font-size:13px}.n-welcome p{max-width:55%}}
 #app .shop-hero:after{mask-image:linear-gradient(90deg,transparent 62%,black 70%)}
@@ -158,15 +149,6 @@ body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
 #app .steps{display:grid;grid-template-columns:1fr 1fr 1.2fr}
 #app .steps span{min-width:0}
 #app #products .product-card .price{flex-wrap:nowrap!important}
-#app .n-records tr[hidden]{display:none!important}
-#app .n-records td:last-child .record-actions{flex-wrap:wrap}
-#app .n-records td:last-child .record-actions button{min-width:36px;min-height:36px}
-#app .n-records td:last-child .record-actions button .button-text{display:none}
-#app .n-records td:before{max-width:40%}
-#app .n-records .record-action-cell{min-width:0!important}
-#app .n-records td:has(.n-thumb):before{display:none}
-#app .n-records td .n-thumb{flex-shrink:0}
-#app .n-records td:has(.n-thumb){font-size:15px}
 .n-welcome h2{font-weight:700}
 .n-admin #app:has(.kpis) .admin-toolbar{order:3}
 .n-admin #app:has(.kpis){display:flex;flex-direction:column}
@@ -249,3 +231,34 @@ body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
  #app .shop-hero h1{font-size:clamp(20px,6.2cqw,33px)}
 }
 @media(min-width:768px){#app .shop-hero:after{background-position:78% center}#app .shop-hero{min-height:clamp(270px,30vw,480px)}}
+/* R05.8 • Tabel pengelola di HP, termasuk daftar backup dan laporan. */
+@media(max-width:767px), (max-width:1050px) and (max-height:520px) and (pointer:coarse){
+ #app #admin-body .panel{min-width:0;padding:12px}
+ #app #admin-body :is(.table-wrap,.hv-backup-list){
+  --hv-head:38px;--hv-row:46px;
+  max-height:calc(var(--hv-head) + 5 * var(--hv-row) + 2px);
+  width:100%;min-width:0;max-width:100%;overflow:auto;
+  isolation:isolate;padding:0;border:1px solid #dce8e1;border-radius:10px;
+  scrollbar-width:thin;scrollbar-color:#6b9385 #edf4ee;scroll-padding-top:var(--hv-head)
+ }
+ #app #admin-body :is(.table-wrap,.hv-backup-list)::-webkit-scrollbar{width:6px;height:6px}
+ #app #admin-body :is(.table-wrap,.hv-backup-list)::-webkit-scrollbar-thumb{background:#6b9385;border-radius:6px}
+ #app #admin-body table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;max-width:none;table-layout:auto;margin:0}
+ #app #admin-body table :is(th,td){
+  display:table-cell;white-space:nowrap;vertical-align:middle;font-size:12px;line-height:1.3;
+  max-width:none;min-width:0;padding:3px 9px;box-sizing:border-box;height:var(--hv-row)
+ }
+ #app #admin-body table thead th{position:sticky;top:0;z-index:3;background:#eaf3ee;height:var(--hv-head)}
+ #app #admin-body table :is(.record-action-cell,.hv-backup-table th:last-child,.hv-backup-table td:last-child){
+  position:sticky;right:0;z-index:2;background:white;text-align:center;padding-inline:5px;box-shadow:-3px 0 6px #153c2a17
+ }
+ #app #admin-body table thead :is(.record-action-cell,.hv-backup-table th:last-child){background:#eaf3ee;z-index:4}
+ #app #admin-body .record-actions{display:flex;justify-content:center;gap:3px;flex-wrap:nowrap}
+ #app #admin-body table .action-icon{width:34px;height:34px;min-width:34px;min-height:34px;padding:4px;flex:0 0 34px}
+ #app #admin-body table .n-thumb{float:none;display:inline-block;vertical-align:middle;width:32px;height:32px;margin-right:6px}
+ #app #admin-body table .button-text{display:none}
+}
+@media(max-width:374px){
+ #app #admin-body table :is(th,td){font-size:11px;padding-inline:6px}
+ #app #admin-body .users-table .action-icon{width:30px;min-width:30px;flex-basis:30px}
+}
