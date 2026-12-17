@@ -1,4 +1,4 @@
-/* Healthy Vibes • R05.2 */
+/* Healthy Vibes • R05.3 */
 :root{--pine:#155b44;--mist:#edf4e8;--line:#e9ebe4;--cream:#fffcf6}
 body{background:var(--cream);color:#171c18;font:15px/1.5 'Segoe UI',Arial,sans-serif}
 .site-topbar,.brand-logo,#app .mobile-cart,#menu-section,.n-description,.hero-image,.shop-hero:before,.hv-photo-frame:after{display:none!important}
@@ -201,3 +201,26 @@ body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
 #app .n-grid button{font-size:clamp(11px,3.35vw,15px)}
 #app .n-grid button:after{bottom:11px;font-size:17px}
 }
+
+/* Filter tetap terlihat di semua perangkat. Panel informasi terbuka di bawah baris tindakan. */
+#app .n-display{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 15px}
+#app .n-display .availability-option{width:auto;border-radius:24px;padding:0 16px;border-color:#dce6dc;font-size:14px}
+#app .n-display .hv-view-button{min-width:44px;min-height:44px;border-radius:14px}
+#app .hero-action{display:inline-flex;align-items:center;justify-content:center;gap:9px;text-decoration:none}
+#app .hero-action:after{content:'→'}
+#app .n-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin:10px 0 15px}
+#app .n-row .order-type{display:contents!important}
+#app .n-row .btn,#app .n-expand{display:inline-flex;justify-content:center;align-items:center;font:600 13px/1.18 'Segoe UI',Arial,sans-serif;min-height:40px;border-radius:24px;padding:8px 13px;text-align:center;white-space:normal;gap:5px}
+.n-expand{background:#eff4ea;color:#195440;border:1px solid #deeadc}
+.n-expand:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);flex:none;margin-bottom:3px}
+.n-expand[aria-expanded=true]:after{transform:rotate(225deg);margin:3px 0 0}
+.n-expand[aria-expanded=true],.n-expand:hover{background:#dbead4}
+#app .n-row button:focus-visible{outline:3px solid #da711f;outline-offset:1px}
+@media(max-width:680px){
+ #app .n-row{display:grid;grid-template-columns:1.13fr 1fr 1fr .9fr;gap:4px}
+ #app .n-row .btn,#app .n-expand{height:100%;font-size:clamp(11px,2.85vw,13px);padding:5px 2px;min-width:0;min-height:44px;border-radius:13px;gap:3px}
+ #app .n-row .ui-icon{display:none}
+ #app .n-display{margin-bottom:11px}
+}
+@media(max-width:374px){.n-expand:after{display:none}}
+@media(max-width:305px){#app .n-row{grid-template-columns:1fr 1fr}}

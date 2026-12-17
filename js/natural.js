@@ -1,4 +1,4 @@
-// Lapisan tampilan R05.2. Semua aksi bisnis tetap ditangani client.js.
+// Lapisan tampilan R05.3. Semua aksi bisnis tetap ditangani client.js.
 (() => {
  'use strict';
  const q=(s,r=document)=>r.querySelector(s), all=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -27,29 +27,46 @@
    if(!hero||hero.dataset.ready)return;
    hero.dataset.ready='1';
    const pdf=q('.hero-action');
-   q('#menu-section').after(pdf);
-   pdf.className='n-pdf';
-   hero.innerHTML='<div class="hero-copy"><span>Segar &amp; Sehat</span><h1 id="shop-title">Pilihan Terbaik<br>untuk Hidup Sehat</h1><p>Fresh • Healthy • Delicious</p><a href="#products" class="btn hero-action">Belanja Sekarang →</a></div>';
-   hero.insertAdjacentHTML('afterend','<div class="n-switch">'+btn('data-nav="shop"','cart','Toko Pelanggan',true)+btn('data-nav="admin"','settings','Panel Pengelola')+'</div>');
+   // Pertahankan tautan asli, termasuk target PDF dan perlindungan tab baru.
+   hero.innerHTML='<div class="hero-copy"><span>Segar &amp; Sehat</span><h1 id="shop-title">Pilihan Terbaik<br>untuk Hidup Sehat</h1><p>Fresh • Healthy • Delicious</p></div>';
+   pdf.textContent='Lihat Katalog';
+   pdf.setAttribute('aria-label','Lihat Katalog (PDF, tab baru)');
+   q('.hero-copy',hero).append(pdf);
    const filter=q('.catalog-filters'), pills=q('.hv-category-pills');
-   const tools=document.createElement('details');
-   tools.className='n-tools';tools.innerHTML='<summary aria-label="Filter dan tampilan">'+icon('settings')+'</summary><div></div>';
-   q('div',tools).append(q('.availability-option'),q('.hv-view-switch'));
-   filter.append(tools);
+   const tools=document.createElement('div');
+   tools.className='n-display';
+   tools.append(q('.availability-option'),q('.hv-view-switch'));
+   hero.after(tools);
    q('#product-search').placeholder='Cari produk...';
    filter.insertAdjacentHTML('afterbegin','<svg class="ui-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>');
    const vouchers=q('.voucher-offers'), type=q('.order-type'), note=type.nextElementSibling;
    const bar=document.createElement('div');bar.className='n-row';
-   bar.append(type,pdf);
+   bar.append(type);
    pills.after(bar);
-   if(vouchers){
-     const d=document.createElement('details');d.className='n-vouchers';
-     d.innerHTML='<summary>Voucher</summary>';bar.append(d);d.append(vouchers);
+   const schedule=document.createElement('div');
+   const offers=document.createElement('div');
+   bar.after(schedule,offers);
+   function disclosure(label,id,box,content,open){
+     const button=document.createElement('button');
+     button.type='button';button.textContent=label;
+     button.className='n-expand';box.id=id;
+     button.setAttribute('aria-controls',id);
+     const toggle=on=>{box.hidden=!on;button.setAttribute('aria-expanded',String(on))};
+     toggle(open);button.onclick=()=>toggle(box.hidden);
+     box.append(content);bar.append(button);
    }
-   bar.after(note);
-   if(state.type==='DIRECT'&&state.catalog.settings.ordersEnabled==='true'){
-     const info=document.createElement('details');info.className='n-info';info.innerHTML='<summary>Jadwal preorder</summary>';note.before(info);info.append(note);
+   const closed=state.catalog.settings.ordersEnabled!=='true'&&!state.catalogLoading&&!state.catalogError;
+   if(closed){
+     const alert=document.createElement('p');alert.className='alert alert-warning small';
+     alert.textContent='Toko belum membuka pemesanan.';bar.before(alert);
+     note.textContent=note.textContent.replace(alert.textContent,'');
    }
+   disclosure('Jadwal Preorder','n-schedule',schedule,note,state.type==='PREORDER');
+   if(!vouchers){
+     offers.className='small text-secondary py-2';
+     offers.textContent=state.catalogLoading?'Memuat voucher...':state.catalogError?'Voucher belum dapat dimuat.':'Belum ada voucher yang berlaku.';
+   }
+   disclosure('Voucher','n-offers',offers,vouchers||'',false);
    q('.cart-panel').querySelector('#checkout-button').id='n-checkout';
  }
  function decorateProducts(){
