@@ -203,7 +203,7 @@ body .hv-bottom-nav [aria-current] svg{fill:#d2e6d8;stroke-width:2.3}
 }
 
 /* Filter tetap terlihat di semua perangkat. Panel informasi terbuka di bawah baris tindakan. */
-#app .n-display{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 15px}
+#app .n-display{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:0 0 15px}
 #app .n-display .availability-option{width:auto;border-radius:24px;padding:0 16px;border-color:#dce6dc;font-size:14px}
 #app .n-display .hv-view-button{min-width:44px;min-height:44px;border-radius:14px}
 #app .hero-action{display:inline-flex;align-items:center;justify-content:center;gap:9px;text-decoration:none}
